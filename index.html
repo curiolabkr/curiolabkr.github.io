@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RGB 히스토그램 분석·보정기</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --panel:#111a2e;
+    --panel2:#0e1728;
+    --line:#22304a;
+    --text:#e6edf7;
+    --muted:#8fa3c0;
+    --R:#ff4d5e;
+    --G:#22c55e;
+    --B:#3b82f6;
+    --amber:#facc15;
+    --danger:#ef4444;
+    --ok:#22c55e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    font-size:14px;
+    line-height:1.5;
+  }
+  .num{font-family:ui-monospace,"Consolas","Cascadia Mono","Menlo",monospace;font-variant-numeric:tabular-nums;}
+
+  header.top{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:14px 20px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#101a30,#0c1424);
+    position:sticky;top:0;z-index:20;
+  }
+  header.top h1{margin:0;font-size:19px;letter-spacing:-.2px;}
+  header.top .sub{color:var(--muted);font-size:12.5px;}
+  .load-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:1px solid #2e4266;background:#16243d;color:var(--text);
+    padding:8px 13px;border-radius:8px;font-size:13px;font-weight:600;
+    cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,opacity .12s;
+  }
+  .btn:hover{background:#1d3054;border-color:#3d5a8c;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn.primary{background:#1d4ed8;border-color:#2f62f0;}
+  .btn.primary:hover{background:#2563eb;}
+  .btn.small{padding:6px 10px;font-size:12.5px;}
+  .btn.tiny{padding:4px 8px;font-size:11.5px;border-radius:6px;}
+  .hint{color:var(--muted);font-size:12.5px;}
+  .hint kbd{background:#1a2942;border:1px solid #33486e;border-radius:4px;padding:1px 5px;font-size:11.5px;font-family:ui-monospace,monospace;}
+
+  main{
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    gap:16px;padding:16px 20px 40px;max-width:1800px;margin:0 auto;
+  }
+  @media (max-width:1150px){
+    main{grid-template-columns:1fr;}
+  }
+
+  /* ---------- desktop 2-column only: keep the left preview panel in view while scrolling the right controls ---------- */
+  @media (min-width:1151px){
+    main > .panel:first-child{
+      position:sticky;
+      top:calc(var(--hdr-h, 76px) + 12px);
+      align-self:start;
+      max-height:calc(100vh - var(--hdr-h, 76px) - 12px - 16px);
+      overflow-y:auto;
+      overflow-x:hidden;
+      scrollbar-width:thin;
+      scrollbar-color:#33486e transparent;
+    }
+    main > .panel:first-child::-webkit-scrollbar{width:8px;}
+    main > .panel:first-child::-webkit-scrollbar-track{background:transparent;}
+    main > .panel:first-child::-webkit-scrollbar-thumb{background:#33486e;border-radius:4px;}
+  }
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;
+    min-width:0;
+  }
+  .panel h2{
+    margin:0 0 10px;font-size:14px;font-weight:700;color:#cfdcf2;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .panel h2 .tag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px;}
+  .panel h2 .tag.on{color:#fde68a;border-color:#a16207;}
+
+  /* ---------- left: image view ---------- */
+  .view-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .split-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:12.5px;color:var(--muted);}
+  .split-row input[type=range]{flex:1;min-width:80px;accent-color:var(--amber);height:22px;cursor:pointer;}
+  .split-row .num{color:#fde68a;white-space:nowrap;}
+
+  .drop-zone{
+    position:relative;border:2px dashed #2b3e61;border-radius:10px;background:#0a101d;
+    min-height:260px;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;transition:border-color .12s,background .12s;padding:0;
+  }
+  .drop-zone.dragover{border-color:#60a5fa;background:#0f1b31;}
+  .drop-zone.has-image{border-style:solid;border-color:var(--line);}
+  #viewStage{position:relative;display:inline-flex;line-height:0;max-width:100%;max-height:70vh;}
+  #viewCanvas{
+    display:block;
+    cursor:crosshair;touch-action:none;
+  }
+  .view-badge{
+    position:absolute;top:8px;z-index:2;pointer-events:none;
+    background:rgba(9,15,28,.84);border:1px solid #3b5280;border-radius:6px;
+    color:#fff;font-size:12px;font-weight:700;line-height:1.3;padding:3px 9px;
+  }
+  .view-badge.badge-corr{border-color:var(--amber);color:#fde68a;}
+  #viewStage[data-view="side"] .badge-orig{left:8px;}
+  #viewStage[data-view="side"] .badge-corr{left:calc(50% + 8px);}
+  #viewStage[data-view="split"] .badge-orig{left:8px;}
+  #viewStage[data-view="split"] .badge-corr{right:8px;}
+  #viewStage[data-view="corrected"] .badge-corr{right:8px;}
+  #viewStage[data-view="original"] .badge-orig{left:8px;}
+
+  #emptyState{
+    padding:34px 18px;text-align:center;color:var(--muted);font-size:13px;
+  }
+  #emptyState .big{font-size:30px;margin-bottom:8px;opacity:.8;}
+  #emptyState b{color:#cfdcf2;}
+  #emptyState .keys{margin-top:8px;font-size:12.5px;}
+
+  .file-meta{margin-top:10px;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px;}
+  .file-meta b{color:#d7e2f4;font-weight:600;}
+
+  .info-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px;}
+  .info-card{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;}
+  .info-card .title{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .info-card .title .mini{font-weight:500;font-size:11.5px;color:var(--muted);}
+
+  .px-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  @media (max-width:460px){ .px-compare{grid-template-columns:1fr;} }
+  .px-block{background:#0a1120;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;}
+  .px-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#cfdcf2;margin-bottom:5px;}
+  .px-head .swatch{width:22px;height:22px;border-radius:5px;border:2px solid #fff3;flex:none;}
+  .px-line{display:flex;flex-wrap:wrap;gap:2px 10px;}
+  .px-line .k{color:var(--muted);font-size:11px;margin-right:3px;}
+  .px-line .v{font-weight:700;}
+  .px-delta{margin-top:4px;font-size:11.5px;color:var(--muted);min-height:17px;}
+  .v-r{color:var(--R);} .v-g{color:var(--G);} .v-b{color:var(--B);}
+
+  .roi-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .export-img-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  .export-img-row .note{color:var(--muted);font-size:12px;}
+
+  /* ---------- segmented ---------- */
+  .seg{display:inline-flex;border:1px solid #2e4266;border-radius:8px;overflow:hidden;flex-wrap:wrap;}
+  .seg button{
+    background:#13203a;color:#a9bcd9;border:none;padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer;
+  }
+  .seg button+button{border-left:1px solid #2e4266;}
+  .seg button.active{background:#1d4ed8;color:#fff;}
+  .seg button:hover:not(.active){background:#1a2b4a;}
+
+  /* ---------- right: controls ---------- */
+  #formulaCard{
+    background:linear-gradient(180deg,#101d35,#0d1628);
+    border:1px solid #2a3e63;border-radius:10px;padding:10px 12px;margin-bottom:12px;
+  }
+  .f-head{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px;}
+  .formula-row{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:8px;}
+  .fchip{
+    font-family:ui-monospace,"Consolas",monospace;font-weight:700;font-size:12.5px;
+    padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:#0b1424;white-space:nowrap;
+  }
+  .fchip.fc-r{color:#ff8f9a;border-color:#7a2f3a;background:rgba(255,77,94,.08);}
+  .fchip.fc-g{color:#7ee2a0;border-color:#1f6b3d;background:rgba(34,197,94,.08);}
+  .fchip.fc-b{color:#8ab8ff;border-color:#2a4a8a;background:rgba(59,130,246,.08);}
+  .formula-opts{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:#cfdcf2;margin-bottom:6px;}
+  label.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+  input[type=checkbox]{accent-color:#3b82f6;width:15px;height:15px;margin:0;}
+  .f-note{font-size:11.8px;color:var(--muted);}
+
+  .ctl-block{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;}
+  .ctl-block.master-block{background:linear-gradient(180deg,#101c33,#0d1628);border-color:#2a3e63;}
+  .ctl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;}
+  .ctl-title{font-weight:700;font-size:13px;color:#dbe7fb;}
+  .ctl-head .eq{font-size:12.3px;font-weight:700;color:#dbe7fb;margin-left:auto;white-space:nowrap;}
+  .ch-title{font-weight:800;font-size:13px;}
+  .ch-r{color:var(--R);} .ch-g{color:var(--G);} .ch-b{color:var(--B);}
+  .ctl-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
+  .ctl-row .lbl{flex:none;width:50px;font-size:12px;color:var(--muted);font-weight:600;}
+  .ctl-row input[type=range]{flex:1;min-width:70px;height:22px;cursor:pointer;accent-color:#60a5fa;}
+  .ctl-row input[type=number]{
+    flex:none;width:78px;background:#0a1120;border:1px solid #2b3e61;color:var(--text);
+    border-radius:7px;padding:5px 6px;font-size:12.5px;text-align:right;font-family:ui-monospace,monospace;
+  }
+  .ctl-row input[type=number]:focus{outline:none;border-color:#60a5fa;}
+  .ctl-row input[type=number]::placeholder{color:#6f84a6;}
+  .ch-block[data-ch="R"] input[type=range]{accent-color:var(--R);}
+  .ch-block[data-ch="G"] input[type=range]{accent-color:var(--G);}
+  .ch-block[data-ch="B"] input[type=range]{accent-color:var(--B);}
+  .map-line{margin-top:6px;font-size:11.5px;color:var(--muted);}
+  .map-line.clamped{color:#fde16b;}
+
+  .hist-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .hist-note{color:var(--muted);font-size:12px;margin-left:auto;}
+
+  #histWrap{position:relative;width:100%;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:#0b1220;}
+  #histCanvas{display:block;width:100%;}
+  #histTooltip{
+    position:absolute;pointer-events:none;display:none;z-index:5;
+    background:rgba(9,15,28,.96);border:1px solid #3b5280;border-radius:8px;
+    padding:8px 10px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.5);min-width:220px;
+  }
+  #histTooltip .tt-title{font-weight:700;margin-bottom:4px;color:#dbe7fb;}
+  #histTooltip .tt-title b{font-size:14px;color:#fff;}
+  #histTooltip .tt-row{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  #histTooltip .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+  #histTooltip .tt-row .cnt{font-weight:700;}
+  #histTooltip .tt-row .pct{color:var(--muted);}
+
+  .legend-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--muted);}
+  .legend-row i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+  .legend-row .ln-dash{display:inline-block;width:18px;height:0;border-top:2px dashed #cbd5e1;margin-right:5px;vertical-align:3px;}
+
+  .export-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center;}
+  .export-row .note{color:var(--muted);font-size:12px;}
+
+  /* ---------- stats ---------- */
+  .section-title{margin:18px 0 8px;font-size:13.5px;font-weight:700;color:#cfdcf2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .section-title .small{font-weight:500;font-size:12px;color:var(--muted);}
+  table.stats{
+    width:100%;border-collapse:collapse;font-size:12.8px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden;
+  }
+  table.stats th,table.stats td{padding:6px 8px;border-bottom:1px solid #1a2740;text-align:right;white-space:nowrap;}
+  table.stats th{background:#15223b;color:#b8c8e4;font-weight:700;font-size:12px;text-align:right;}
+  table.stats th:first-child,table.stats td:first-child{text-align:left;color:#cfdcf2;font-weight:600;}
+  table.stats td.grp-sep,table.stats th.grp-sep{border-left:1px solid #2a3c60;}
+  table.stats tr:last-child td{border-bottom:none;}
+  table.stats .ch-r{color:var(--R);} .ch-g{color:var(--G);} .ch-b{color:var(--B);}
+  table.stats td.best{color:#fff;font-weight:700;}
+  .table-scroll{overflow-x:auto;}
+
+  footer.foot{padding:0 20px 30px;max-width:1800px;margin:0 auto;color:var(--muted);font-size:12px;}
+  footer.foot b{color:#c6d5ec;}
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:#17233d;border:1px solid #3b5280;color:#fff;padding:10px 16px;border-radius:9px;
+    font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:99;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---------- histogram stack + per-channel range (window) bars ---------- */
+  #histStack{display:flex;flex-direction:column;gap:12px;}
+  .hist-panel{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:8px 8px 10px;min-width:0;}
+  .hist-panel canvas.hist-canvas{display:block;width:100%;border-radius:6px;cursor:col-resize;touch-action:none;}
+  .range-bar{--ch:#93c5fd;--ch-bg:rgba(147,197,253,.25);margin-top:8px;padding:8px 10px 9px;border-radius:9px;background:#0d1628;border:1px solid #22304a;}
+  .range-bar[data-ch="R"]{--ch:var(--R);--ch-bg:rgba(255,77,94,.30);border-color:#5b2731;}
+  .range-bar[data-ch="G"]{--ch:var(--G);--ch-bg:rgba(34,197,94,.28);border-color:#1f5a37;}
+  .range-bar[data-ch="B"]{--ch:var(--B);--ch-bg:rgba(59,130,246,.30);border-color:#27427c;}
+  .range-bar[data-ch="ALL"]{--ch:#93c5fd;--ch-bg:rgba(147,197,253,.25);border-color:#2a3e63;}
+  .rb-head{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-bottom:4px;}
+  .rb-title{font-weight:800;font-size:12.5px;color:var(--ch);}
+  .rb-sum{font-size:12px;color:#dbe7fb;font-weight:700;white-space:nowrap;}
+  .rb-sum .mix{color:#fde16b;font-weight:600;}
+  .rb-map{font-size:11px;color:var(--muted);white-space:nowrap;}
+  .rb-head .rb-reset{margin-left:auto;}
+  .rb-targets{display:inline-flex;gap:4px;}
+  .rb-targets button{border:1px solid #2e4266;background:#13203a;color:#a9bcd9;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:700;cursor:pointer;}
+  .rb-targets button.active{background:#1d4ed8;color:#fff;border-color:#2f62f0;}
+  .rb-targets button:hover:not(.active){background:#1a2b4a;}
+  .rb-track-wrap{padding:15px 10px 0;}
+  .rb-track{position:relative;height:34px;border-radius:7px;background:#070d19;border:1px solid #2b3e61;touch-action:none;user-select:none;}
+  .rb-datazone{position:absolute;top:4px;bottom:4px;background:rgba(255,255,255,.07);border-left:1px solid rgba(255,255,255,.42);border-right:1px solid rgba(255,255,255,.42);pointer-events:none;}
+  .rb-datazone::before{content:"0–255 데이터 구간";position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:10px;line-height:1;color:#9fb3d1;white-space:nowrap;}
+  .rb-sel{position:absolute;top:5px;bottom:5px;border-radius:5px;cursor:grab;background:var(--ch-bg);border:2px solid var(--ch);min-width:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;}
+  .rb-sel:active{cursor:grabbing;}
+  .rb-sel:focus-visible{outline:2px solid #fff;outline-offset:1px;}
+  .rb-sel-txt{font-size:10.5px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.9);pointer-events:none;font-family:ui-monospace,Consolas,monospace;}
+  .rb-handle{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;cursor:ew-resize;display:flex;align-items:center;justify-content:center;touch-action:none;}
+  .rb-handle::after{content:"";width:6px;height:22px;border-radius:3px;background:#e6edf7;border:2px solid var(--ch);box-shadow:0 0 0 1px rgba(0,0,0,.6);}
+  .rb-handle:hover::after{background:#fff;}
+  .rb-handle:focus-visible{outline:2px solid #fff;outline-offset:1px;border-radius:4px;}
+  .rb-ticks{position:relative;height:17px;margin-top:1px;font-size:10px;color:#8fa3c0;font-family:ui-monospace,Consolas,monospace;}
+  .rb-ticks span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap;}
+  .rb-ticks span.t0,.rb-ticks span.t255{color:#e6edf7;font-weight:700;}
+  .rb-controls{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px;font-size:12px;color:#cfdcf2;}
+  .rb-grp{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+  .rb-grp .gl{color:var(--muted);font-weight:600;font-size:11.5px;margin-right:1px;}
+  .rb-grp button{width:24px;height:24px;border-radius:6px;border:1px solid #2e4266;background:#16243d;color:#e6edf7;font-weight:800;cursor:pointer;font-size:13px;line-height:1;padding:0;}
+  .rb-grp button:hover{background:#1d3054;}
+  .rb-grp input[type=number]{width:60px;background:#0a1120;border:1px solid #2b3e61;color:var(--text);border-radius:6px;padding:4px 5px;font-size:12px;text-align:right;font-family:ui-monospace,monospace;}
+  .rb-grp input[type=number]:focus{outline:none;border-color:#60a5fa;}
+  .rb-stats{margin-left:auto;color:var(--muted);font-size:11.5px;}
+  .rb-stats b{color:#dbe7fb;}
+
+  .nudge-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;}
+  .nudge-row .lbl{flex:none;width:132px;font-size:12px;color:var(--muted);font-weight:600;}
+  .ch-sum-list{display:grid;gap:6px;margin-top:6px;}
+  .ch-sum{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;background:#0b1424;border:1px solid #22304a;border-left:4px solid #888;border-radius:8px;padding:6px 10px;font-size:12px;}
+  .ch-sum[data-ch="R"]{border-left-color:var(--R);}
+  .ch-sum[data-ch="G"]{border-left-color:var(--G);}
+  .ch-sum[data-ch="B"]{border-left-color:var(--B);}
+  .ch-sum .cs-name{font-weight:800;}
+  .ch-sum .cs-range{font-weight:800;font-size:13px;color:#fff;}
+  .ch-sum .cs-meta{color:var(--muted);}
+  .ch-sum .cs-reset{margin-left:auto;padding:3px 8px;font-size:11px;}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>🎛️ RGB 히스토그램 분석·보정기</h1>
+    <div class="sub">각 채널 히스토그램 바로 아래 <b>입력 영역 [최소, 최대] 조절 바</b>로 영역을 좁히면 명암↑ · 데이터(0~255)보다 넓히면 명암↓ · 통째로 좌우로 옮기면 밝기를 실시간으로 보정합니다.</div>
+  </div>
+  <div class="load-group">
+    <input type="file" id="fileInput" accept="image/*" hidden>
+    <button class="btn primary" id="btnOpen" type="button">📂 이미지 불러오기</button>
+    <span class="hint">드래그 앤 드롭 · <kbd>Ctrl</kbd>+<kbd>V</kbd> 붙여넣기</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LEFT: IMAGE VIEW ============ -->
+  <section class="panel">
+    <h2>🖼️ 이미지 보기 · 비교 <span class="tag" id="viewTag">나란히 보기 (원본 | 보정)</span></h2>
+    <div class="view-toolbar">
+      <div class="seg" id="viewSeg">
+        <button type="button" data-view="original">원본만</button>
+        <button type="button" data-view="side" class="active">나란히 보기 (원본 | 보정)</button>
+        <button type="button" data-view="corrected">보정본만</button>
+        <button type="button" data-view="split">분할 비교</button>
+      </div>
+    </div>
+    <div class="split-row" id="splitRow" style="display:none;">
+      <span>분할 경계</span>
+      <input type="range" id="splitRange" min="0" max="1000" value="500" aria-label="분할 비교 경계">
+      <span class="num" id="splitLabel">원본 50% | 보정 50%</span>
+    </div>
+    <div class="drop-zone" id="dropZone">
+      <div id="viewStage" data-view="side" style="display:none;">
+        <canvas id="viewCanvas" class="visible"></canvas>
+        <div class="view-badge badge-orig" id="badgeOrig">원본</div>
+        <div class="view-badge badge-corr" id="badgeCorr">보정 후</div>
+      </div>
+      <div id="emptyState">
+        <div class="big">🖼️</div>
+        <b>이미지를 불러와 주세요</b><br>
+        ‘이미지 불러오기’ 버튼 · 파일을 여기로 드래그 · <b>Ctrl+V</b> 붙여넣기
+        <div class="keys">불러온 뒤: <b>클릭</b> = 픽셀 값 확인 · <b>드래그</b> = ROI 영역 분석 · 분할 비교에서는 <b>가운데 경계</b>를 드래그</div>
+      </div>
+    </div>
+    <div class="file-meta" id="fileMeta"></div>
+
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="title"><span>📍 픽셀 정보 (X, Y)</span><span class="mini" id="pixelHint">마우스를 올리거나 클릭</span></div>
+        <div class="px-compare">
+          <div class="px-block">
+            <div class="px-head"><span class="swatch" id="swOrig" style="background:#222;"></span><span>원본</span></div>
+            <div class="px-line" id="pxOrig">
+              <span><span class="k">X</span><span class="v num">–</span></span>
+              <span><span class="k">Y</span><span class="v num">–</span></span>
+              <span><span class="k">R</span><span class="v num v-r">–</span></span>
+              <span><span class="k">G</span><span class="v num v-g">–</span></span>
+              <span><span class="k">B</span><span class="v num v-b">–</span></span>
+              <span><span class="k">HEX</span><span class="v num">–</span></span>
+              <span><span class="k">Y′</span><span class="v num">–</span></span>
+            </div>
+          </div>
+          <div class="px-block">
+            <div class="px-head"><span class="swatch" id="swCorr" style="background:#222;"></span><span>보정 후</span></div>
+            <div class="px-line" id="pxCorr">
+              <span><span class="k">R</span><span class="v num v-r">–</span></span>
+              <span><span class="k">G</span><span class="v num v-g">–</span></span>
+              <span><span class="k">B</span><span class="v num v-b">–</span></span>
+              <span><span class="k">HEX</span><span class="v num">–</span></span>
+              <span><span class="k">Y′</span><span class="v num">–</span></span>
+            </div>
+            <div class="px-delta num" id="pxDelta"></div>
+          </div>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="title"><span>⬚ 관심 영역(ROI)</span><span class="mini" id="roiStatus">전체 이미지</span></div>
+        <div id="roiInfo" class="num" style="color:var(--muted);">이미지 위를 드래그하면 그 영역만 히스토그램·통계를 다시 계산합니다. (보정은 이미지 전체에 적용)</div>
+        <div class="roi-btns">
+          <button class="btn small" id="btnResetRoi" type="button">↺ 전체 이미지 초기화</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="export-img-row">
+      <button class="btn" id="btnSavePng" type="button" disabled>⬇ 보정 이미지 PNG 저장</button>
+      <button class="btn" id="btnSaveJpg" type="button" disabled>⬇ 보정 이미지 JPG 저장</button>
+      <span class="note">현재 보정 계수가 적용된 전체 해상도 이미지를 저장합니다.</span>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT: CONTROLS + HISTOGRAM + STATS ============ -->
+  <section class="panel">
+    <h2>🎚️ 히스토그램 영역 조절 · 채널별 RGB 보정 <span class="tag" id="ctlTag">기본값 (보정 없음)</span></h2>
+
+    <div id="formulaCard">
+      <div class="f-head">적용 공식 · 입력 영역 [최소, 최대] → 출력 0~255 선형 매핑</div>
+      <div class="formula-row" id="formulaRow">
+        <span class="fchip fc-r">R [0, 255] · R′ = R × 1.00 + 0.0</span>
+        <span class="fchip fc-g">G [0, 255] · G′ = G × 1.00 + 0.0</span>
+        <span class="fchip fc-b">B [0, 255] · B′ = B × 1.00 + 0.0</span>
+      </div>
+      <div class="f-note"><b>new = clamp(round((old − 최소) ÷ (최대 − 최소) × 255), 0, 255)</b> — 영역을 <b>좁게</b> 잡으면 명암(대비)이 커지고, <b>0~255보다 넓게</b> 잡으면 명암이 줄어듭니다. 영역 전체를 <b>왼쪽</b>으로 옮기면 밝아지고, <b>오른쪽</b>으로 옮기면 어두워집니다.</div>
+    </div>
+
+    <h2 style="margin-top:14px;">📊 히스토그램 + 채널별 영역 조절 바 <span class="tag" id="histRegionTag">전체 이미지</span></h2>
+    <div class="hist-toolbar">
+      <div class="seg" id="modeSeg">
+        <button type="button" data-mode="separate" class="active">채널 분리 (B / G / R)</button>
+        <button type="button" data-mode="overlay">3채널 겹침</button>
+      </div>
+      <div class="seg" id="scaleSeg">
+        <button type="button" data-scale="linear" class="active">선형(Linear)</button>
+        <button type="button" data-scale="log">로그(Log)</button>
+      </div>
+      <label class="chk" style="font-size:12.5px;color:#cfdcf2;"><input type="checkbox" id="chkOrigHist" checked> 원본 히스토그램 겹쳐보기</label>
+      <label class="chk" style="font-size:12.5px;color:#cfdcf2;" title="켜면 Y축 상한을 0·255 끝단을 뺀 1~254 내부 분포의 최댓값 기준으로 잡습니다. 상한을 넘는 0·255 클램핑은 상단까지 꽉 찬 주황 강조 기둥과 ▲ 수치 배지로 표시됩니다."><input type="checkbox" id="chkExcludeEnds" checked> 0/255 클램핑 Y축 제외</label>
+      <span class="hist-note" id="histNote">0–255 밝기 · 250–255 포화/클리핑 참고</span>
+    </div>
+    <div id="histWrap">
+      <div id="histStack"></div>
+      <div id="histTooltip"></div>
+    </div>
+    <div class="legend-row">
+      <span><i style="background:#ff4d5e"></i>R</span>
+      <span><i style="background:#22c55e"></i>G</span>
+      <span><i style="background:#3b82f6"></i>B</span>
+      <span><span class="ln-dash"></span>점선 실루엣 = 원본 분포(보정 전)</span>
+      <span><i style="background:rgba(239,68,68,.45)"></i>250–255 포화/클리핑 참고</span>
+      <span><i style="background:linear-gradient(180deg,#ffb347,#e8590c)"></i>▲ 상단 강조 기둥 = Y축 상한 초과 클램핑(0·255)</span>
+      <span><i style="background:rgba(255,255,255,.28);border:1px solid #ffffff66"></i>반투명 밴드 = 선택한 입력 영역 [최소, 최대] (밖은 어둡게)</span>
+    </div>
+    <div class="export-row">
+      <button class="btn" id="btnCsv" type="button" disabled>⬇ 분석 요약 CSV 다운로드</button>
+      <button class="btn" id="btnPng" type="button" disabled>🖼 히스토그램 PNG 저장</button>
+      <span class="note">CSV에는 영역 [최소, 최대]·등가 계수·원본/보정 통계·히스토그램 원시 카운트(0–255)가 포함됩니다.</span>
+    </div>
+
+    <div class="ctl-block master-block" style="margin-top:12px;">
+      <div class="ctl-head">
+        <span class="ctl-title">전체(RGB) 동시 조절</span>
+        <label class="chk" style="font-size:12.5px;color:#cfdcf2;"><input type="checkbox" id="chkLink"> R·G·B 연동 (같이 조절)</label>
+        <button class="btn tiny" id="btnResetAll" type="button">↺ 전체 초기화</button>
+      </div>
+      <div class="nudge-row">
+        <span class="lbl">영역 폭 (명암)</span>
+        <button class="btn tiny" type="button" data-nudge="width:-10" title="모든 채널 영역을 10만큼 좁혀 명암을 높입니다">좁히기 −10</button>
+        <button class="btn tiny" type="button" data-nudge="width:-1">−1</button>
+        <button class="btn tiny" type="button" data-nudge="width:1">+1</button>
+        <button class="btn tiny" type="button" data-nudge="width:10" title="모든 채널 영역을 10만큼 넓혀 명암을 낮춥니다">넓히기 +10</button>
+      </div>
+      <div class="nudge-row">
+        <span class="lbl">영역 좌우 이동 (밝기)</span>
+        <button class="btn tiny" type="button" data-nudge="move:-10" title="왼쪽으로 이동 = 밝아짐">◀ 왼쪽 −10</button>
+        <button class="btn tiny" type="button" data-nudge="move:-1">◀ −1</button>
+        <button class="btn tiny" type="button" data-nudge="move:1">+1 ▶</button>
+        <button class="btn tiny" type="button" data-nudge="move:10" title="오른쪽으로 이동 = 어두워짐">오른쪽 +10 ▶</button>
+      </div>
+      <div class="f-head" style="margin-top:10px;">현재 채널별 설정 영역 요약 · [최소, 최대] · 등가 ×, + 수식</div>
+      <div class="ch-sum-list" id="channelSummary"></div>
+    </div>
+
+    <div class="section-title">🧮 채널별 정량 통계 <span class="small">원본 vs 보정 후 · 분석 영역 기준</span></div>
+    <div class="table-scroll">
+      <table class="stats" id="statsTable">
+        <thead>
+          <tr>
+            <th>지표</th>
+            <th colspan="3" style="text-align:center;">원본 (보정 전)</th>
+            <th colspan="3" class="grp-sep" style="text-align:center;">보정 후</th>
+          </tr>
+          <tr>
+            <th>채널</th>
+            <th class="ch-r">R</th><th class="ch-g">G</th><th class="ch-b">B</th>
+            <th class="grp-sep ch-r">R</th><th class="ch-g">G</th><th class="ch-b">B</th>
+          </tr>
+        </thead>
+        <tbody id="statsBody">
+          <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">이미지를 불러오면 통계가 표시됩니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <b>사용법:</b> 이미지를 불러오면 히스토그램이 자동 계산됩니다. 채널 분리 모드에서는 <b>B · G · R 각 히스토그램 바로 아래의 영역 조절 바</b>에서 <b>[최소, 최대] 입력 영역</b>을 조절합니다 — 왼쪽/오른쪽 핸들을 안쪽으로 끌면 영역이 좁아져 명암이 커지고, 바깥으로(0 왼쪽·255 오른쪽까지) 끌면 데이터보다 넓어져 명암이 줄어듭니다. <b>선택된 영역 막대 가운데를 좌우로 드래그</b>하면 폭을 유지한 채 영역이 통째로 옮겨지며, 왼쪽으로 옮기면 밝아지고 오른쪽으로 옮기면 어두워집니다. 막대 아래의 숫자 입력·−/+·◀/▶ 버튼으로 1단계씩 미세 조절할 수도 있습니다.
+  히스토그램 캔버스에서 <b>좌우 드래그 = 영역 좌우 이동</b>, <b>Shift+드래그 · 마우스 휠 = 영역 폭 조절</b>로도 같은 조작이 됩니다. 3채널 겹침 모드에서는 겹침 히스토그램 아래의 <b>전체(RGB) 영역 조절 바</b>(대상: 전체(RGB) / R / G / B)를 사용하고, 우측 ‘전체(RGB) 동시 조절’에서는 모든 채널을 한 번에 좁히기/넓히기·좌우 이동할 수 있습니다. 변환식은 <b>new = clamp(round((old − 최소) ÷ (최대 − 최소) × 255), 0, 255)</b>입니다.
+  이미지 위 드래그는 ROI 지정이며 더블클릭 또는 초기화 버튼으로 전체로 되돌립니다. 히스토그램에 마우스를 올리면 밝기 값별 보정 후·원본 픽셀 수와 비율이 툴팁으로 표시됩니다. 히스토그램 위 <b>0/255 클램핑 Y축 제외</b> 체크(기본 켜짐)를 끄면 Y축을 0~255 전체 최댓값 기준으로 되돌릴 수 있습니다.
+</footer>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------------- helpers ----------------
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const round2 = v => Math.round(v * 100) / 100;
+  const fmtInt = n => Math.round(n).toLocaleString('ko-KR');
+  const fmt1 = n => (Math.round(n * 10) / 10).toFixed(1);
+  const fmt2 = n => (Math.round(n * 100) / 100).toFixed(2);
+  const signed1 = n => (n > 0 ? '+' : '') + n.toFixed(1);
+  const pad2 = n => String(n).padStart(2, '0');
+  const stamp = () => {
+    const d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+  };
+
+  // ---------------- DOM ----------------
+  const fileInput = $('fileInput'), btnOpen = $('btnOpen');
+  const dropZone = $('dropZone'), viewStage = $('viewStage'), viewCanvas = $('viewCanvas'), emptyState = $('emptyState');
+  const badgeOrig = $('badgeOrig'), badgeCorr = $('badgeCorr');
+  const viewSeg = $('viewSeg'), viewTag = $('viewTag'), splitRow = $('splitRow'), splitRange = $('splitRange'), splitLabel = $('splitLabel');
+  const fileMeta = $('fileMeta');
+  const swOrig = $('swOrig'), swCorr = $('swCorr'), pxOrig = $('pxOrig'), pxCorr = $('pxCorr'), pxDelta = $('pxDelta'), pixelHint = $('pixelHint');
+  const roiInfo = $('roiInfo'), roiStatus = $('roiStatus'), btnResetRoi = $('btnResetRoi');
+  const btnSavePng = $('btnSavePng'), btnSaveJpg = $('btnSaveJpg');
+  const ctlTag = $('ctlTag'), formulaRow = $('formulaRow'), chkLink = $('chkLink');
+  const btnResetAll = $('btnResetAll'), channelSummary = $('channelSummary');
+  const histWrap = $('histWrap'), histStack = $('histStack'), histTooltip = $('histTooltip');
+  const modeSeg = $('modeSeg'), scaleSeg = $('scaleSeg'), histNote = $('histNote'), histRegionTag = $('histRegionTag'), chkOrigHist = $('chkOrigHist'), chkExcludeEnds = $('chkExcludeEnds');
+  const statsBody = $('statsBody');
+  const btnCsv = $('btnCsv'), btnPng = $('btnPng'), toastEl = $('toast');
+  const headerEl = document.querySelector('header.top');
+
+  // sticky left panel offset: track the sticky header's actual height (desktop 2-column layout)
+  function syncHeaderOffset(){
+    if(!headerEl) return;
+    document.documentElement.style.setProperty('--hdr-h', Math.round(headerEl.getBoundingClientRect().height) + 'px');
+  }
+  syncHeaderOffset();
+
+  const CHS = ['R', 'G', 'B'];
+  const COLORS = { R:'#ff4d5e', G:'#22c55e', B:'#3b82f6' };
+  const PANEL_ORDER = ['B', 'G', 'R'];   // top → bottom
+  const TRACK_MIN = -255, TRACK_MAX = 510, TRACK_SPAN = TRACK_MAX - TRACK_MIN, MIN_RANGE = 4;
+  const defaultRange = () => ({ min: 0, max: 255 });
+
+  // ---------------- state ----------------
+  const state = {
+    fileName:'', fileSize:0,
+    width:0, height:0,
+    origData:null, corrData:null,
+    origCanvas:null, corrCanvas:null, corrCtx:null,
+    roi:null,                 // {x1,y1,x2,y2} inclusive, integer original px
+    pixelMark:null,           // {x,y}
+    mode:'separate',          // histogram: 'separate' | 'overlay'
+    scale:'linear',           // histogram: 'linear' | 'log'
+    viewMode:'side',          // 'original' | 'side' | 'corrected' | 'split'
+    viewGap:4,
+    splitX:0.5,               // 0..1
+    showOrigHist:true,
+    excludeClipScale:true,    // Y축 상한: 0·255 끝단 클램핑 제외(1~254 내부 최대 기준)
+    link:false,
+    range:{ R:{min:0,max:255}, G:{min:0,max:255}, B:{min:0,max:255} },
+    overlayTarget:'ALL',      // overlay bar target: 'ALL' | 'R' | 'G' | 'B'
+    luts:null,
+    stats:null,
+    hoverValue:null,
+    hoverCanvas:null
+  };
+
+  let toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------------- channel summary (right panel) ----------------
+  function buildChannelSummary(){
+    channelSummary.innerHTML = CHS.map(ch =>
+      `<div class="ch-sum" data-ch="${ch}">` +
+        `<span class="cs-name ch-${ch.toLowerCase()}">${ch} 채널</span>` +
+        `<span class="cs-range num" id="csRange${ch}">[0, 255]</span>` +
+        `<span class="cs-meta num" id="csMeta${ch}">폭 255 · 중심 127.5 · 등가 ×1.00 + 0.0</span>` +
+        `<button class="btn tiny cs-reset" type="button" data-reset-ch="${ch}" title="${ch} 채널 영역을 [0, 255]로 초기화">↺ 초기화</button>` +
+      `</div>`).join('');
+    channelSummary.addEventListener('click', e => {
+      const b = e.target.closest('[data-reset-ch]'); if(!b) return;
+      state.range[b.dataset.resetCh] = defaultRange();
+      scheduleUpdate();
+    });
+  }
+
+  // ---------------- range (window) bar components ----------------
+  // Track runs TRACK_MIN(-255) … TRACK_MAX(510); the 0–255 data zone sits in the middle third.
+  function pctTrack(v){ return ((v - TRACK_MIN) / TRACK_SPAN) * 100; }
+
+  function getBarRange(chKey){
+    if(chKey) return { ...state.range[chKey] };
+    const t = state.overlayTarget;
+    if(t !== 'ALL') return { ...state.range[t] };
+    const eq = CHS.every(k => state.range[k].min === state.range.R.min && state.range[k].max === state.range.R.max);
+    if(eq) return { ...state.range.R, mixed:false };
+    const c = CHS.reduce((s, k) => s + (state.range[k].min + state.range[k].max) / 2, 0) / 3;
+    const w = CHS.reduce((s, k) => s + (state.range[k].max - state.range[k].min), 0) / 3;
+    let mn = Math.round(c - w / 2), mx = mn + Math.round(w);
+    mn = clamp(mn, TRACK_MIN, TRACK_MAX - MIN_RANGE);
+    mx = clamp(mx, mn + MIN_RANGE, TRACK_MAX);
+    return { min: mn, max: mx, mixed:true };
+  }
+
+  function setRangeForBar(chKey, min, max){
+    min = Math.round(min); max = Math.round(max);
+    min = clamp(min, TRACK_MIN, TRACK_MAX - MIN_RANGE);
+    max = clamp(max, TRACK_MIN + MIN_RANGE, TRACK_MAX);
+    if(max - min < MIN_RANGE){
+      if(min + MIN_RANGE <= TRACK_MAX) max = min + MIN_RANGE;
+      else min = max - MIN_RANGE;
+    }
+    const targets = chKey
+      ? (state.link ? CHS : [chKey])
+      : ((state.overlayTarget === 'ALL') ? CHS : [state.overlayTarget]);
+    for(const k of targets) state.range[k] = { min, max };
+    scheduleUpdate();
+  }
+
+  function resetBar(chKey){
+    if(chKey) state.range[chKey] = defaultRange();
+    else {
+      const t = state.overlayTarget;
+      (t === 'ALL' ? CHS : [t]).forEach(k => { state.range[k] = defaultRange(); });
+    }
+    scheduleUpdate();
+  }
+
+  const rangeBars = [];
+  let barDrag = null;
+
+  window.addEventListener('pointermove', e => {
+    if(!barDrag) return;
+    const dv = (e.clientX - barDrag.startX) / barDrag.trackW * TRACK_SPAN;
+    const s = barDrag.start;
+    if(barDrag.kind === 'move'){
+      const w = s.max - s.min;
+      const mn = clamp(s.min + Math.round(dv), TRACK_MIN, TRACK_MAX - w);
+      setRangeForBar(barDrag.ch, mn, mn + w);
+    }else if(barDrag.kind === 'min'){
+      const mn = clamp(Math.round(s.min + dv), TRACK_MIN, s.max - MIN_RANGE);
+      setRangeForBar(barDrag.ch, mn, s.max);
+    }else if(barDrag.kind === 'max'){
+      const mx = clamp(Math.round(s.max + dv), s.min + MIN_RANGE, TRACK_MAX);
+      setRangeForBar(barDrag.ch, s.min, mx);
+    }
+  });
+  window.addEventListener('pointerup', () => { barDrag = null; });
+  window.addEventListener('pointercancel', () => { barDrag = null; });
+
+  function createRangeBar(chKey){
+    const isOverlay = (chKey === null);
+    const bar = document.createElement('div');
+    bar.className = 'range-bar';
+    bar.dataset.ch = chKey || 'ALL';
+    const titleTxt = chKey ? `${chKey} 영역 조절 바` : '전체(RGB) 영역 조절 바';
+    bar.innerHTML =
+      `<div class="rb-head">` +
+        (isOverlay
+          ? `<span class="rb-targets" role="group" aria-label="조절 대상 채널">` +
+              `<button type="button" data-target="ALL" class="active">전체(RGB)</button>` +
+              `<button type="button" data-target="R">R</button>` +
+              `<button type="button" data-target="G">G</button>` +
+              `<button type="button" data-target="B">B</button>` +
+            `</span>`
+          : '') +
+        `<span class="rb-title">${titleTxt}</span>` +
+        `<span class="rb-sum num"></span>` +
+        `<span class="rb-map num"></span>` +
+        `<button class="btn tiny rb-reset" type="button" title="이 바의 영역을 [0, 255]로 초기화">↺ 초기화</button>` +
+      `</div>` +
+      `<div class="rb-track-wrap">` +
+        `<div class="rb-track">` +
+          `<div class="rb-datazone" style="left:${pctTrack(0)}%;width:${pctTrack(255) - pctTrack(0)}%;"></div>` +
+          `<div class="rb-sel" tabindex="0" role="slider" aria-label="${titleTxt} 영역 이동" title="가운데를 드래그하면 폭을 유지한 채 좌우로 이동합니다 (왼쪽=밝게, 오른쪽=어둡게)"><span class="rb-sel-txt"></span></div>` +
+          `<div class="rb-handle rb-left" role="slider" tabindex="0" aria-label="최소값 조절" title="드래그: 최소값(왼쪽 끝) 조절 — 안쪽으로 끌면 좁아져 명암↑"></div>` +
+          `<div class="rb-handle rb-right" role="slider" tabindex="0" aria-label="최대값 조절" title="드래그: 최대값(오른쪽 끝) 조절 — 바깥으로 끌면 넓어져 명암↓"></div>` +
+        `</div>` +
+        `<div class="rb-ticks">` +
+          `<span style="left:${pctTrack(TRACK_MIN)}%">${TRACK_MIN}</span>` +
+          `<span style="left:${pctTrack(0)}%" class="t0">0</span>` +
+          `<span style="left:${pctTrack(64)}%">64</span>` +
+          `<span style="left:${pctTrack(128)}%">128</span>` +
+          `<span style="left:${pctTrack(192)}%">192</span>` +
+          `<span style="left:${pctTrack(255)}%" class="t255">255</span>` +
+          `<span style="left:${pctTrack(TRACK_MAX)}%">${TRACK_MAX}</span>` +
+        `</div>` +
+      `</div>` +
+      `<div class="rb-controls">` +
+        `<span class="rb-grp"><span class="gl">최소</span>` +
+          `<button type="button" data-act="min-dec" title="최소 1 감소">−</button>` +
+          `<input type="number" class="rb-min num" step="1" inputmode="numeric" aria-label="${titleTxt} 최소값">` +
+          `<button type="button" data-act="min-inc" title="최소 1 증가">+</button></span>` +
+        `<span class="rb-grp"><span class="gl">최대</span>` +
+          `<button type="button" data-act="max-dec" title="최대 1 감소">−</button>` +
+          `<input type="number" class="rb-max num" step="1" inputmode="numeric" aria-label="${titleTxt} 최대값">` +
+          `<button type="button" data-act="max-inc" title="최대 1 증가">+</button></span>` +
+        `<span class="rb-grp"><span class="gl">좌우 이동</span>` +
+          `<button type="button" data-act="move-left" title="영역을 왼쪽으로 1 이동 (밝아짐)">◀</button>` +
+          `<button type="button" data-act="move-right" title="영역을 오른쪽으로 1 이동 (어두워짐)">▶</button></span>` +
+        `<span class="rb-stats num"></span>` +
+      `</div>`;
+
+    const track = bar.querySelector('.rb-track');
+    const sel = bar.querySelector('.rb-sel');
+    const hL = bar.querySelector('.rb-left');
+    const hR = bar.querySelector('.rb-right');
+    const minNum = bar.querySelector('.rb-min');
+    const maxNum = bar.querySelector('.rb-max');
+    bar._ch = chKey;
+    bar._els = { sel, hL, hR, minNum, maxNum, sum: bar.querySelector('.rb-sum'), map: bar.querySelector('.rb-map'),
+                 title: bar.querySelector('.rb-title'), stats: bar.querySelector('.rb-stats') };
+
+    function startDrag(kind, e){
+      if(e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+      barDrag = {
+        bar, ch: chKey, kind,
+        startX: e.clientX,
+        start: getBarRange(chKey),
+        trackW: Math.max(1, track.clientWidth),
+        pointerId: e.pointerId
+      };
+      try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(_){}
+    }
+    sel.addEventListener('pointerdown', e => startDrag('move', e));
+    hL.addEventListener('pointerdown', e => startDrag('min', e));
+    hR.addEventListener('pointerdown', e => startDrag('max', e));
+
+    function keyStep(kind){
+      return e => {
+        if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const step = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowRight' ? 1 : -1);
+        const r = getBarRange(chKey);
+        const w = r.max - r.min;
+        if(kind === 'min') setRangeForBar(chKey, clamp(r.min + step, TRACK_MIN, r.max - MIN_RANGE), r.max);
+        else if(kind === 'max') setRangeForBar(chKey, r.min, clamp(r.max + step, r.min + MIN_RANGE, TRACK_MAX));
+        else { const mn = clamp(r.min + step, TRACK_MIN, TRACK_MAX - w); setRangeForBar(chKey, mn, mn + w); }
+      };
+    }
+    hL.addEventListener('keydown', keyStep('min'));
+    hR.addEventListener('keydown', keyStep('max'));
+    sel.addEventListener('keydown', keyStep('move'));
+
+    bar.addEventListener('click', e => {
+      const t = e.target.closest('button'); if(!t) return;
+      if(t.classList.contains('rb-reset')){ resetBar(chKey); return; }
+      if(t.dataset.target){ state.overlayTarget = t.dataset.target; updateRangeBars(); return; }
+      const act = t.dataset.act; if(!act) return;
+      const r = getBarRange(chKey);
+      const w = r.max - r.min;
+      if(act === 'min-dec') setRangeForBar(chKey, clamp(r.min - 1, TRACK_MIN, r.max - MIN_RANGE), r.max);
+      else if(act === 'min-inc') setRangeForBar(chKey, clamp(r.min + 1, TRACK_MIN, r.max - MIN_RANGE), r.max);
+      else if(act === 'max-dec') setRangeForBar(chKey, r.min, clamp(r.max - 1, r.min + MIN_RANGE, TRACK_MAX));
+      else if(act === 'max-inc') setRangeForBar(chKey, r.min, clamp(r.max + 1, r.min + MIN_RANGE, TRACK_MAX));
+      else if(act === 'move-left'){ const mn = clamp(r.min - 1, TRACK_MIN, TRACK_MAX - w); setRangeForBar(chKey, mn, mn + w); }
+      else if(act === 'move-right'){ const mn = clamp(r.min + 1, TRACK_MIN, TRACK_MAX - w); setRangeForBar(chKey, mn, mn + w); }
+    });
+
+    minNum.addEventListener('change', () => {
+      const v = parseInt(minNum.value, 10);
+      const r = getBarRange(chKey);
+      if(!isFinite(v)){ updateRangeBars(); return; }
+      setRangeForBar(chKey, clamp(v, TRACK_MIN, r.max - MIN_RANGE), r.max);
+    });
+    maxNum.addEventListener('change', () => {
+      const v = parseInt(maxNum.value, 10);
+      const r = getBarRange(chKey);
+      if(!isFinite(v)){ updateRangeBars(); return; }
+      setRangeForBar(chKey, r.min, clamp(v, r.min + MIN_RANGE, TRACK_MAX));
+    });
+
+    rangeBars.push(bar);
+    return bar;
+  }
+
+  function updateRangeBars(){
+    rangeBars.forEach(bar => {
+      const chKey = bar._ch;
+      const r = getBarRange(chKey);
+      const { sel, hL, hR, minNum, maxNum, sum, map, title, stats } = bar._els;
+      const w = r.max - r.min;
+      const pMin = pctTrack(r.min), pMax = pctTrack(r.max);
+      sel.style.left = pMin + '%';
+      sel.style.width = Math.max(0, pMax - pMin) + '%';
+      hL.style.left = pMin + '%';
+      hR.style.left = pMax + '%';
+      if(document.activeElement !== minNum) minNum.value = String(r.min);
+      if(document.activeElement !== maxNum) maxNum.value = String(r.max);
+      const selTxt = sel.querySelector('.rb-sel-txt');
+      selTxt.textContent = (sel.offsetWidth >= 112) ? `[${r.min}, ${r.max}] 폭 ${w}` : '';
+
+      const g = 255 / w;
+      const o = -r.min * g;
+      const oInt = Math.round(o * 10) / 10;
+      const oStr = (Math.abs(oInt) < 0.05) ? '+ 0.0' : (oInt < 0 ? '− ' + Math.abs(oInt).toFixed(1) : '+ ' + oInt.toFixed(1));
+      sum.innerHTML = `[${r.min}, ${r.max}] · 폭 ${w} · 중심 ${fmt1((r.min + r.max) / 2)} · 등가 ×${g.toFixed(2)} ${oStr}` +
+        (r.mixed ? ' <span class="mix">· 혼합 → 조절 시 3채널 동일 적용</span>' : '');
+
+      const activeCh = chKey || (state.overlayTarget === 'ALL' ? null : state.overlayTarget);
+      const refCh = activeCh || 'R';
+      if(state.luts){
+        const lut = state.luts[refCh];
+        map.textContent = `샘플 0→${lut[0]} · 128→${lut[128]} · 255→${lut[255]}` + (!activeCh && r.mixed ? ' (R 기준)' : '');
+      }else{
+        map.textContent = '';
+      }
+
+      if(!chKey){
+        bar.dataset.ch = state.overlayTarget;
+        title.textContent = state.overlayTarget === 'ALL' ? '전체(RGB) 영역 조절 바'
+          : `${state.overlayTarget} 채널 영역 조절 바 (겹침 모드)`;
+        bar.querySelectorAll('.rb-targets button').forEach(b => b.classList.toggle('active', b.dataset.target === state.overlayTarget));
+      }
+      stats.innerHTML = `영역 밖은 <b>0</b> 또는 <b>255</b>로 클램프 · 트랙 ${TRACK_MIN}~${TRACK_MAX}`;
+      sel.setAttribute('aria-valuemin', String(TRACK_MIN));
+      sel.setAttribute('aria-valuemax', String(TRACK_MAX));
+      sel.setAttribute('aria-valuenow', String(r.min));
+      sel.setAttribute('aria-valuetext', `영역 ${r.min}에서 ${r.max}, 폭 ${w}`);
+      hL.setAttribute('aria-valuenow', String(r.min));
+      hR.setAttribute('aria-valuenow', String(r.max));
+    });
+  }
+
+  // ---------------- histogram stack (canvas + range bar per channel) ----------------
+  const HIST_SEP_H = 172, HIST_OVL_H = 340;
+  const sepCanvases = {};
+  let overlayCanvas = null;
+  let overlayPanelEl = null;
+
+  function applyHistModeVisibility(){
+    [...histStack.children].forEach(panel => {
+      panel.style.display = (panel.dataset.role === state.mode) ? '' : 'none';
+    });
+  }
+
+  function buildHistStack(){
+    PANEL_ORDER.forEach(ch => {
+      const panel = document.createElement('div');
+      panel.className = 'hist-panel';
+      panel.dataset.role = 'separate';
+      panel.dataset.ch = ch;
+      const cv = document.createElement('canvas');
+      cv.className = 'hist-canvas';
+      cv.id = 'histCanvas' + ch;
+      cv.setAttribute('aria-label', ch + ' 채널 히스토그램 (드래그: 영역 좌우 이동, Shift+드래그/휠: 폭 조절)');
+      panel.appendChild(cv);
+      panel.appendChild(createRangeBar(ch));
+      histStack.appendChild(panel);
+      sepCanvases[ch] = cv;
+      registerHistCanvas(cv, ch, HIST_SEP_H);
+    });
+    const ov = document.createElement('div');
+    ov.className = 'hist-panel hist-panel-overlay';
+    ov.dataset.role = 'overlay';
+    const ocv = document.createElement('canvas');
+    ocv.className = 'hist-canvas';
+    ocv.id = 'histCanvasOverlay';
+    ocv.setAttribute('aria-label', '3채널 겹침 히스토그램');
+    ov.appendChild(ocv);
+    ov.appendChild(createRangeBar(null));
+    histStack.appendChild(ov);
+    overlayCanvas = ocv;
+    overlayPanelEl = ov;
+    registerHistCanvas(ocv, null, HIST_OVL_H);
+    applyHistModeVisibility();
+  }
+
+  // ---------------- image loading ----------------
+  function loadFile(file, displayName){
+    if(!file){ return; }
+    if(file.type && !file.type.startsWith('image/')){
+      toast('이미지 파일이 아닙니다: ' + (file.name || file.type));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      setImage(img, displayName || file.name || 'image', file.size || 0);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('이미지를 읽지 못했습니다: ' + (file.name || ''));
+    };
+    img.src = url;
+  }
+
+  function setImage(img, name, size){
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if(!w || !h){ toast('이미지 크기를 읽지 못했습니다.'); return; }
+
+    const oc = document.createElement('canvas');
+    oc.width = w; oc.height = h;
+    const octx = oc.getContext('2d', { willReadFrequently:true });
+    octx.drawImage(img, 0, 0);
+    let origData;
+    try{
+      origData = octx.getImageData(0, 0, w, h);
+    }catch(err){
+      toast('이미지 픽셀을 읽을 수 없습니다: ' + err.message);
+      return;
+    }
+
+    const cc = document.createElement('canvas');
+    cc.width = w; cc.height = h;
+    const cctx = cc.getContext('2d', { willReadFrequently:true });
+    const corrData = cctx.createImageData(w, h);
+
+    state.fileName = name;
+    state.fileSize = size;
+    state.width = w; state.height = h;
+    state.origCanvas = oc; state.origData = origData;
+    state.corrCanvas = cc; state.corrCtx = cctx; state.corrData = corrData;
+    state.roi = null;
+    state.pixelMark = null;
+    state.hoverValue = null;
+    state.splitX = 0.5;
+    state.range = { R: defaultRange(), G: defaultRange(), B: defaultRange() };
+    state.overlayTarget = 'ALL';
+
+    viewStage.style.display = '';
+    emptyState.style.display = 'none';
+    dropZone.classList.add('has-image');
+    viewCanvas.classList.add('visible');
+
+    fileMeta.innerHTML = `<span>파일 <b>${escapeHtml(name)}</b></span>` +
+      `<span>크기 <b class="num">${w} × ${h} px</b></span>` +
+      `<span>전체 <b class="num">${fmtInt(w * h)}</b> 픽셀</span>` +
+      (size ? `<span><b class="num">${(size / 1024).toFixed(1)} KB</b></span>` : '');
+    document.title = name + ' · RGB 히스토그램 분석·보정기';
+
+    resetPixelInfo();
+    syncSplitUI();
+    updateBadges();
+    btnCsv.disabled = false; btnPng.disabled = false;
+    btnSavePng.disabled = false; btnSaveJpg.disabled = false;
+
+    updateAll();
+  }
+
+  btnOpen.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if(f) loadFile(f);
+    fileInput.value = '';
+  });
+
+  // drag & drop
+  ['dragenter', 'dragover'].forEach(ev => {
+    window.addEventListener(ev, e => {
+      if(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')){
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      }
+    });
+  });
+  ['dragleave', 'dragend'].forEach(ev => {
+    window.addEventListener(ev, e => {
+      if(e.target === document || e.target === document.documentElement) dropZone.classList.remove('dragover');
+    });
+  });
+  window.addEventListener('drop', e => {
+    if(!e.dataTransfer) return;
+    const files = e.dataTransfer.files;
+    if(files && files.length){
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      loadFile(files[0]);
+    }
+  });
+
+  // clipboard paste
+  window.addEventListener('paste', e => {
+    const cd = e.clipboardData;
+    if(!cd) return;
+    if(cd.items){
+      for(const it of cd.items){
+        if(it.type && it.type.startsWith('image/')){
+          const f = it.getAsFile();
+          if(f){ e.preventDefault(); loadFile(f, '클립보드_이미지.png'); return; }
+        }
+      }
+    }
+    if(cd.files && cd.files.length){
+      const f = cd.files[0];
+      if(f.type && f.type.startsWith('image/')){ e.preventDefault(); loadFile(f, '클립보드_이미지.png'); }
+    }
+  });
+
+  // ---------------- correction LUT + apply ----------------
+  function buildLUT(){
+    const luts = {};
+    for(const ch of CHS){
+      const rng = state.range[ch];
+      const span = rng.max - rng.min;
+      const arr = new Uint8Array(256);
+      for(let v = 0; v < 256; v++){
+        const r = Math.round((v - rng.min) / span * 255);
+        arr[v] = r < 0 ? 0 : r > 255 ? 255 : r;
+      }
+      luts[ch] = arr;
+    }
+    state.luts = luts;
+    return luts;
+  }
+
+  function applyCorrection(){
+    const lutR = state.luts.R, lutG = state.luts.G, lutB = state.luts.B;
+    const src = state.origData.data, dst = state.corrData.data;
+    const n = src.length;
+    for(let i = 0; i < n; i += 4){
+      dst[i]     = lutR[src[i]];
+      dst[i + 1] = lutG[src[i + 1]];
+      dst[i + 2] = lutB[src[i + 2]];
+      dst[i + 3] = src[i + 3];
+    }
+    state.corrCtx.putImageData(state.corrData, 0, 0);
+  }
+
+  // ---------------- statistics ----------------
+  function valueAtRank(hist, rank){
+    let c = 0;
+    for(let v = 0; v < 256; v++){ c += hist[v]; if(c >= rank) return v; }
+    return 255;
+  }
+
+  function channelStats(hist, n, ch){
+    if(!n) return { mean:0, median:0, std:0, peak:-1, peakCount:0, min:-1, max:-1, clip0:0, clip255:0, clip:0, hist, ch };
+    let sum = 0, sum2 = 0, peak = -1, peakCnt = 0, min = -1, max = -1;
+    for(let v = 0; v < 256; v++){
+      const cnt = hist[v];
+      if(!cnt) continue;
+      sum += v * cnt; sum2 += v * v * cnt;
+      if(min < 0) min = v;
+      max = v;
+      if(cnt > peakCnt){ peakCnt = cnt; peak = v; }
+    }
+    const mean = sum / n;
+    const variance = Math.max(0, sum2 / n - mean * mean);
+    const k1 = Math.floor((n + 1) / 2), k2 = Math.floor(n / 2) + 1;
+    const median = (valueAtRank(hist, k1) + valueAtRank(hist, k2)) / 2;
+    return {
+      mean, median, std: Math.sqrt(variance),
+      peak, peakCount: peakCnt, min, max,
+      clip0: hist[0] / n * 100,
+      clip255: hist[255] / n * 100,
+      clip: (hist[0] + hist[255]) / n * 100,
+      hist, ch
+    };
+  }
+
+  function computeStats(){
+    const width = state.width, height = state.height;
+    const o = state.origData.data, c = state.corrData.data;
+    const roi = state.roi;
+    const x1 = roi ? roi.x1 : 0, y1 = roi ? roi.y1 : 0;
+    const x2 = roi ? roi.x2 : width - 1, y2 = roi ? roi.y2 : height - 1;
+
+    const hO = { R:new Uint32Array(256), G:new Uint32Array(256), B:new Uint32Array(256) };
+    const hC = { R:new Uint32Array(256), G:new Uint32Array(256), B:new Uint32Array(256) };
+    let n = 0;
+    for(let y = y1; y <= y2; y++){
+      let i = (y * width + x1) * 4;
+      for(let x = x1; x <= x2; x++, i += 4){
+        const r = o[i], g = o[i + 1], b = o[i + 2];
+        hO.R[r]++; hO.G[g]++; hO.B[b]++;
+        hC.R[c[i]]++; hC.G[c[i + 1]]++; hC.B[c[i + 2]]++;
+        n++;
+      }
+    }
+    const pack = h => ({ R: channelStats(h.R, n, 'R'), G: channelStats(h.G, n, 'G'), B: channelStats(h.B, n, 'B') });
+    state.stats = {
+      region: { x1, y1, x2, y2, w: x2 - x1 + 1, h: y2 - y1 + 1 },
+      n,
+      orig: pack(hO),
+      corr: pack(hC)
+    };
+  }
+
+  function updateRoiCards(){
+    const s = state.stats;
+    if(!s) return;
+    const r = s.region;
+    if(state.roi){
+      roiStatus.textContent = `ROI ${r.w}×${r.h}px`;
+      roiInfo.innerHTML = `(${r.x1}, ${r.y1}) – (${r.x2}, ${r.y2}) · <b>${r.w}×${r.h}px</b> · <b>${fmtInt(s.n)}</b> 픽셀 (전체의 ${(s.n / (state.width * state.height) * 100).toFixed(1)}%)`;
+      histRegionTag.textContent = `ROI (${r.x1},${r.y1})–(${r.x2},${r.y2}) · ${r.w}×${r.h}px`;
+    }else{
+      roiStatus.textContent = '전체 이미지';
+      roiInfo.innerHTML = `전체 이미지 <b>${state.width}×${state.height}px</b> · <b>${fmtInt(s.n)}</b> 픽셀 — 드래그하면 ROI 영역 분석 (보정은 이미지 전체 적용)`;
+      histRegionTag.textContent = `전체 이미지 · ${state.width}×${state.height}px`;
+    }
+  }
+
+  // ---------------- formulas / controls sync ----------------
+  function eqParams(ch){
+    const r = state.range[ch];
+    const w = r.max - r.min;
+    const g = 255 / w;
+    const o = -r.min * g;
+    return { w, g, o };
+  }
+
+  function offsetStr(o, digits){
+    const oAbs = Math.abs(o);
+    const eps = digits ? 0.05 : 0.5;
+    if(oAbs < eps) return digits ? '+ 0.0' : '+ 0';
+    return (o < 0 ? '− ' : '+ ') + oAbs.toFixed(digits ? 1 : 0);
+  }
+
+  function formulaStr(ch){
+    const { g, o } = eqParams(ch);
+    return `${ch}′ = ${ch} × ${g.toFixed(2)} ${offsetStr(o, 1)}`;
+  }
+
+  function syncControls(){
+    const luts = state.luts;
+    formulaRow.innerHTML = CHS.map(ch => {
+      const r = state.range[ch];
+      return `<span class="fchip fc-${ch.toLowerCase()}">${ch} [${r.min}, ${r.max}] · ${formulaStr(ch)}</span>`;
+    }).join('');
+    CHS.forEach(ch => {
+      const r = state.range[ch];
+      const { w, g, o } = eqParams(ch);
+      const elR = $('csRange' + ch), elM = $('csMeta' + ch);
+      if(elR) elR.textContent = `[${r.min}, ${r.max}]`;
+      if(elM) elM.textContent = `폭 ${w} · 중심 ${fmt1((r.min + r.max) / 2)} · 등가 ×${g.toFixed(2)} ${offsetStr(o, 1)} · 입력 0→${luts[ch][0]} / 128→${luts[ch][128]} / 255→${luts[ch][255]}`;
+    });
+    updateRangeBars();
+  }
+
+  function updateTags(){
+    const changed = CHS.some(ch => state.range[ch].min !== 0 || state.range[ch].max !== 255);
+    ctlTag.textContent = changed ? '보정 적용 중' : '기본값 (보정 없음)';
+    ctlTag.classList.toggle('on', changed);
+    const labels = { original:'원본만', side:'나란히 보기 (원본 | 보정)', corrected:'보정본만', split:'분할 비교' };
+    viewTag.textContent = labels[state.viewMode];
+  }
+
+  // ---------------- update pipeline ----------------
+  let rafPending = false;
+  function scheduleUpdate(){
+    if(rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      updateAll();
+    });
+  }
+
+  function updateAll(){
+    if(!state.origData){ buildLUT(); syncControls(); updateTags(); return; }
+    buildLUT();
+    applyCorrection();
+    computeStats();
+    updateRoiCards();
+    syncControls();
+    drawView();
+    drawHistogram();
+    renderStats();
+    updateTags();
+  }
+
+  function recomputeRegion(){
+    if(!state.origData) return;
+    if(!state.luts) buildLUT();
+    computeStats();
+    updateRoiCards();
+    drawView();
+    drawHistogram();
+    renderStats();
+  }
+
+  // ---------------- control wiring ----------------
+  function nudgeAll(kind, amount){
+    if(!amount) return;
+    for(const ch of CHS){
+      const r = state.range[ch];
+      if(kind === 'width'){
+        const c = (r.min + r.max) / 2;
+        const w = clamp((r.max - r.min) + amount, MIN_RANGE, TRACK_SPAN);
+        let mn = Math.round(c - w / 2), mx = mn + w;
+        if(mn < TRACK_MIN){ mn = TRACK_MIN; mx = mn + w; }
+        if(mx > TRACK_MAX){ mx = TRACK_MAX; mn = mx - w; }
+        state.range[ch] = { min: mn, max: mx };
+      }else{
+        const w = r.max - r.min;
+        const mn = clamp(r.min + amount, TRACK_MIN, TRACK_MAX - w);
+        state.range[ch] = { min: mn, max: mn + w };
+      }
+    }
+    scheduleUpdate();
+  }
+
+  document.querySelectorAll('[data-nudge]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const parts = btn.dataset.nudge.split(':');
+      nudgeAll(parts[0], parseInt(parts[1], 10) || 0);
+    });
+  });
+
+  btnResetAll.addEventListener('click', () => {
+    CHS.forEach(k => { state.range[k] = defaultRange(); });
+    state.overlayTarget = 'ALL';
+    scheduleUpdate();
+  });
+
+  chkLink.addEventListener('change', () => { state.link = chkLink.checked; });
+  chkOrigHist.addEventListener('change', () => { state.showOrigHist = chkOrigHist.checked; drawHistogram(); });
+  chkExcludeEnds.addEventListener('change', () => { state.excludeClipScale = chkExcludeEnds.checked; drawHistogram(); });
+
+  // ---------------- view drawing / pointer ----------------
+  let dragState = null;   // {type:'roi'|'split', ...}
+
+  function drawView(){
+    if(!state.origData) return;
+    const w = state.width, h = state.height;
+    const vc = viewCanvas;
+    const gap = Math.max(2, Math.round(w * 0.012));
+    state.viewGap = gap;
+    const cw = state.viewMode === 'side' ? 2 * w + gap : w;
+    const chh = h;
+    if(vc.width !== cw || vc.height !== chh){ vc.width = cw; vc.height = chh; }
+    const ctx = vc.getContext('2d');
+    ctx.clearRect(0, 0, cw, chh);
+
+    if(state.viewMode === 'original'){
+      ctx.drawImage(state.origCanvas, 0, 0);
+    }else if(state.viewMode === 'corrected'){
+      ctx.drawImage(state.corrCanvas, 0, 0);
+    }else if(state.viewMode === 'side'){
+      ctx.drawImage(state.origCanvas, 0, 0);
+      ctx.drawImage(state.corrCanvas, w + gap, 0);
+      ctx.fillStyle = '#0b1220'; ctx.fillRect(w, 0, gap, chh);
+      ctx.fillStyle = 'rgba(250,204,21,0.5)'; ctx.fillRect(w + gap / 2 - 1, 0, 2, chh);
+    }else if(state.viewMode === 'split'){
+      ctx.drawImage(state.corrCanvas, 0, 0);
+      const sx = Math.round(clamp(state.splitX, 0, 1) * w);
+      if(sx > 0){
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, sx, chh); ctx.clip();
+        ctx.drawImage(state.origCanvas, 0, 0);
+        ctx.restore();
+      }
+      drawSplitDivider(ctx, sx, w, h);
+    }
+    drawOverlays(ctx);
+    applyViewScale();
+  }
+
+  function viewAvailableHeight(){
+    const panel = viewStage.closest('.panel');
+    // mobile / single-column: sticky is off → original 70vh cap
+    if(!panel || getComputedStyle(panel).position !== 'sticky') return Math.round(window.innerHeight * 0.70);
+    // desktop sticky panel: fit the image inside the sticky panel so the bottom buttons are not cut off
+    const pcs = getComputedStyle(panel);
+    let other = parseFloat(pcs.paddingTop) + parseFloat(pcs.paddingBottom) + parseFloat(pcs.borderTopWidth) + parseFloat(pcs.borderBottomWidth);
+    for(const ch of panel.children){
+      if(ch === dropZone) continue;
+      const r = ch.getBoundingClientRect();
+      if(r.height === 0) continue;
+      const cs = getComputedStyle(ch);
+      other += r.height + parseFloat(cs.marginTop || 0) + parseFloat(cs.marginBottom || 0);
+    }
+    const dzcs = getComputedStyle(dropZone);
+    other += parseFloat(dzcs.borderTopWidth) + parseFloat(dzcs.borderBottomWidth);
+    const hdrH = headerEl ? headerEl.getBoundingClientRect().height : 0;
+    const maxPanelH = window.innerHeight - hdrH - 12 - 16;
+    return Math.max(220, Math.floor(maxPanelH - other - 2));
+  }
+
+  function applyViewScale(){
+    if(!state.origData) return;
+    const availW = Math.max(120, dropZone.clientWidth - 6);
+    const availH = Math.max(120, viewAvailableHeight());
+    const cw = viewCanvas.width, chh = viewCanvas.height;
+    if(!cw || !chh) return;
+    const s = Math.min(availW / cw, availH / chh, 1.5);
+    viewCanvas.style.width = Math.max(1, Math.round(cw * s)) + 'px';
+    viewCanvas.style.height = Math.max(1, Math.round(chh * s)) + 'px';
+  }
+
+  function drawSplitDivider(ctx, sx, w, h){
+    const lw = Math.max(2, Math.round(Math.min(w, h) / 220));
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(sx - lw / 2, 0, lw, h);
+    const hr = Math.max(11, Math.round(Math.min(w, h) / 20));
+    const hy = h / 2;
+    ctx.beginPath(); ctx.arc(sx, hy, hr, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15,25,45,0.92)'; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, hr / 6); ctx.strokeStyle = '#facc15'; ctx.stroke();
+    const s = hr * 0.42;
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 0.2, hy - s); ctx.lineTo(sx - s * 1.25, hy); ctx.lineTo(sx - s * 0.2, hy + s); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(sx + s * 0.2, hy - s); ctx.lineTo(sx + s * 1.25, hy); ctx.lineTo(sx + s * 0.2, hy + s); ctx.closePath(); ctx.fill();
+  }
+
+  function drawRoiOn(ctx, ox, oy, rect, w, h){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
+    const x1 = Math.min(rect.x1, rect.x2) + ox, x2 = Math.max(rect.x1, rect.x2) + ox;
+    const y1 = Math.min(rect.y1, rect.y2) + oy, y2 = Math.max(rect.y1, rect.y2) + oy;
+    ctx.fillStyle = 'rgba(5,10,20,0.58)';
+    if(y1 > oy) ctx.fillRect(ox, oy, w, y1 - oy);
+    if(y2 < oy + h - 1) ctx.fillRect(ox, y2 + 1, w, oy + h - (y2 + 1));
+    if(x1 > ox) ctx.fillRect(ox, y1, x1 - ox, y2 - y1 + 1);
+    if(x2 < ox + w - 1) ctx.fillRect(x2 + 1, y1, ox + w - (x2 + 1), y2 - y1 + 1);
+    const lw = Math.max(1.5, Math.round(Math.min(w, h) / 300));
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = lw;
+    ctx.setLineDash([lw * 4, lw * 3]);
+    ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1, y2 - y1);
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawPixelMarkOn(ctx, ox, oy, mark, w, h){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
+    const x = mark.x + ox + 0.5, y = mark.y + oy + 0.5;
+    const r = Math.max(4, Math.round(Math.min(w, h) / 120));
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, r / 4);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawOverlays(ctx){
+    const w = state.width, h = state.height, gap = state.viewGap;
+    const offsets = state.viewMode === 'side' ? [0, w + gap] : [0];
+    const dragging = dragState && dragState.type === 'roi';
+    offsets.forEach(off => {
+      let rect = state.roi;
+      if(dragging && dragState.moved){
+        const pr = {
+          x1: Math.min(dragState.start.x, dragState.cur.x), y1: Math.min(dragState.start.y, dragState.cur.y),
+          x2: Math.max(dragState.start.x, dragState.cur.x), y2: Math.max(dragState.start.y, dragState.cur.y)
+        };
+        rect = (dragState.panelOffset === off) ? pr : state.roi;
+      }
+      if(rect) drawRoiOn(ctx, off, 0, rect, w, h);
+      if(state.pixelMark) drawPixelMarkOn(ctx, off, 0, state.pixelMark, w, h);
+    });
+  }
+
+  function eventToPixel(e){
+    const r = viewCanvas.getBoundingClientRect();
+    if(!r.width || !r.height) return { x:0, y:0, panelOffset:0, bx:0, by:0, scale:1 };
+    const scale = viewCanvas.width / r.width;
+    const bx = (e.clientX - r.left) * scale;
+    const by = (e.clientY - r.top) * (viewCanvas.height / r.height);
+    const y = clamp(Math.floor(by), 0, state.height - 1);
+    const w = state.width, gap = state.viewGap;
+    let x, panelOffset = 0;
+    if(state.viewMode === 'side'){
+      if(bx < w){ x = Math.floor(bx); panelOffset = 0; }
+      else if(bx >= w + gap){ x = Math.floor(bx - w - gap); panelOffset = w + gap; }
+      else if(bx < w + gap / 2){ x = w - 1; panelOffset = 0; }
+      else { x = 0; panelOffset = w + gap; }
+    }else{
+      x = Math.floor(bx);
+    }
+    return { x: clamp(x, 0, w - 1), y, panelOffset, bx, by, scale };
+  }
+
+  viewCanvas.addEventListener('pointerdown', e => {
+    if(!state.origData) return;
+    if(e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    const p = eventToPixel(e);
+    if(state.viewMode === 'split'){
+      const sx = state.splitX * state.width;
+      const threshold = 14 * p.scale;
+      if(Math.abs(p.bx - sx) <= threshold){
+        dragState = { type:'split', pointerId:e.pointerId };
+        try{ viewCanvas.setPointerCapture(e.pointerId); }catch(_){}
+        viewCanvas.style.cursor = 'ew-resize';
+        return;
+      }
+    }
+    dragState = { type:'roi', start:{ x:p.x, y:p.y }, cur:{ x:p.x, y:p.y }, moved:false, pointerId:e.pointerId, panelOffset:p.panelOffset };
+    try{ viewCanvas.setPointerCapture(e.pointerId); }catch(_){}
+    showPixel(p.x, p.y, true);
+  });
+
+  viewCanvas.addEventListener('pointermove', e => {
+    if(!state.origData) return;
+    const p = eventToPixel(e);
+    if(dragState && dragState.type === 'split'){
+      state.splitX = clamp(p.bx / state.width, 0, 1);
+      syncSplitUI();
+      drawView();
+      return;
+    }
+    if(dragState && dragState.type === 'roi'){
+      dragState.cur = { x:p.x, y:p.y };
+      const dx = Math.abs(p.x - dragState.start.x), dy = Math.abs(p.y - dragState.start.y);
+      if(dx >= 2 || dy >= 2) dragState.moved = true;
+      if(dragState.moved){
+        drawView();
+        updateRoiLivePreview(dragState.start, dragState.cur);
+      }
+      showPixel(p.x, p.y, false);
+      return;
+    }
+    if(state.viewMode === 'split'){
+      const sx = state.splitX * state.width;
+      viewCanvas.style.cursor = Math.abs(p.bx - sx) <= 14 * p.scale ? 'ew-resize' : 'crosshair';
+    }else{
+      viewCanvas.style.cursor = 'crosshair';
+    }
+    showPixel(p.x, p.y, false);
+  });
+
+  function endDrag(){
+    if(!dragState) return;
+    try{ viewCanvas.releasePointerCapture(dragState.pointerId); }catch(_){}
+    const d = dragState; dragState = null;
+    if(d.type === 'roi' && d.moved){
+      const x1 = Math.min(d.start.x, d.cur.x), x2 = Math.max(d.start.x, d.cur.x);
+      const y1 = Math.min(d.start.y, d.cur.y), y2 = Math.max(d.start.y, d.cur.y);
+      if((x2 - x1 + 1) >= 3 && (y2 - y1 + 1) >= 3){
+        state.roi = { x1, y1, x2, y2 };
+        recomputeRegion();
+      }
+    }
+    drawView();
+  }
+  viewCanvas.addEventListener('pointerup', endDrag);
+  viewCanvas.addEventListener('pointercancel', endDrag);
+
+  viewCanvas.addEventListener('dblclick', () => { resetRoi(); });
+
+  function updateRoiLivePreview(a, b){
+    const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+    roiStatus.textContent = 'ROI 지정 중…';
+    roiInfo.textContent = `(${x1}, ${y1}) – (${x2}, ${y2}) · ${x2 - x1 + 1}×${y2 - y1 + 1}px · 놓으면 분석`;
+  }
+
+  function resetRoi(){
+    if(!state.origData) return;
+    state.roi = null;
+    recomputeRegion();
+    drawView();
+  }
+  btnResetRoi.addEventListener('click', resetRoi);
+
+  // ---------------- pixel info ----------------
+  function hexOf(r, g, b){
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
+  }
+  function lumOf(r, g, b){ return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+  function sgn(n){ return (n > 0 ? '+' : '') + n; }
+
+  function resetPixelInfo(){
+    swOrig.style.background = '#222';
+    swCorr.style.background = '#222';
+    pxOrig.innerHTML =
+      '<span><span class="k">X</span><span class="v num">–</span></span>' +
+      '<span><span class="k">Y</span><span class="v num">–</span></span>' +
+      '<span><span class="k">R</span><span class="v num v-r">–</span></span>' +
+      '<span><span class="k">G</span><span class="v num v-g">–</span></span>' +
+      '<span><span class="k">B</span><span class="v num v-b">–</span></span>' +
+      '<span><span class="k">HEX</span><span class="v num">–</span></span>' +
+      '<span><span class="k">Y′</span><span class="v num">–</span></span>';
+    pxCorr.innerHTML =
+      '<span><span class="k">R</span><span class="v num v-r">–</span></span>' +
+      '<span><span class="k">G</span><span class="v num v-g">–</span></span>' +
+      '<span><span class="k">B</span><span class="v num v-b">–</span></span>' +
+      '<span><span class="k">HEX</span><span class="v num">–</span></span>' +
+      '<span><span class="k">Y′</span><span class="v num">–</span></span>';
+    pxDelta.textContent = '';
+    pixelHint.textContent = '마우스를 올리거나 클릭';
+  }
+
+  function pxVals(r, g, b, hex, lum){
+    return `<span><span class="k">R</span><span class="v num v-r">${r}</span></span>` +
+      `<span><span class="k">G</span><span class="v num v-g">${g}</span></span>` +
+      `<span><span class="k">B</span><span class="v num v-b">${b}</span></span>` +
+      `<span><span class="k">HEX</span><span class="v num">${hex}</span></span>` +
+      `<span><span class="k">Y′</span><span class="v num">${lum.toFixed(1)}</span></span>`;
+  }
+
+  function showPixel(x, y, clicked){
+    if(!state.origData) return;
+    const i = (y * state.width + x) * 4;
+    const o = state.origData.data, c = state.corrData.data;
+    const or = o[i], og = o[i + 1], ob = o[i + 2];
+    const cr = c[i], cg = c[i + 1], cb = c[i + 2];
+    const hO = hexOf(or, og, ob), hC = hexOf(cr, cg, cb);
+    swOrig.style.background = hO;
+    swCorr.style.background = hC;
+    pxOrig.innerHTML =
+      `<span><span class="k">X</span><span class="v num">${x}</span></span>` +
+      `<span><span class="k">Y</span><span class="v num">${y}</span></span>` +
+      pxVals(or, og, ob, hO, lumOf(or, og, ob));
+    pxCorr.innerHTML = pxVals(cr, cg, cb, hC, lumOf(cr, cg, cb));
+    pxDelta.textContent = `Δ R ${sgn(cr - or)} · G ${sgn(cg - og)} · B ${sgn(cb - ob)}`;
+    pixelHint.textContent = clicked ? `클릭한 픽셀 (${x}, ${y})` : `마우스 위치 (${x}, ${y})`;
+    state.pixelMark = { x, y };
+    if(!dragState) drawView();
+  }
+
+  // ---------------- view mode UI ----------------
+  function updateBadges(){
+    const vm = state.viewMode;
+    viewStage.dataset.view = vm;
+    badgeOrig.style.display = (vm === 'original' || vm === 'side' || vm === 'split') ? '' : 'none';
+    badgeCorr.style.display = (vm === 'corrected' || vm === 'side' || vm === 'split') ? '' : 'none';
+    splitRow.style.display = (vm === 'split') ? '' : 'none';
+  }
+
+  function syncSplitUI(){
+    const pct = Math.round(state.splitX * 100);
+    splitRange.value = String(Math.round(state.splitX * 1000));
+    splitLabel.textContent = `원본 ${pct}% | 보정 ${100 - pct}%`;
+  }
+
+  viewSeg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    state.viewMode = b.dataset.view;
+    [...viewSeg.children].forEach(x => x.classList.toggle('active', x === b));
+    updateBadges();
+    updateTags();
+    drawView();
+  });
+
+  splitRange.addEventListener('input', () => {
+    state.splitX = clamp(parseFloat(splitRange.value) / 1000, 0, 1);
+    syncSplitUI();
+    drawView();
+  });
+
+  // ---------------- histogram drawing (canvas per channel + range bar below) ----------------
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function logTicks(maxVal){
+    const out = [];
+    let p = 1;
+    while(p <= maxVal){ out.push(p); p *= 10; }
+    if(out.length < 2) return [maxVal];
+    return out.slice(-4);
+  }
+
+  function registerHistCanvas(cv, chKey, cssH){
+    cv._ch = chKey;
+    cv._cssH = cssH;
+    cv._geom = null;
+    attachHistCanvasEvents(cv);
+  }
+
+  function setHistCanvasSize(cv, cssW, cssH){
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(cssW * dpr);
+    cv.height = Math.round(cssH * dpr);
+    cv.style.width = '100%';
+    cv.style.height = cssH + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  const fmtCompact = n => {
+    if(n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if(n >= 10000) return Math.round(n / 1000) + 'k';
+    return fmtInt(n);
+  };
+
+  // Y축 상한을 넘는 0·255 클램핑: 플롯 상단까지 꽉 찬 주황 강조 기둥
+  function drawClampColumn(ctx, x0, w, yTop, yBot, bottomColor){
+    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+    g.addColorStop(0, '#ffb347');
+    g.addColorStop(0.3, '#ff8a3d');
+    g.addColorStop(1, bottomColor || '#c2410c');
+    ctx.save();
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, yTop, w, yBot - yTop);
+    // 꼭대기 캡 + 사선 해치(상한 초과 = 잘림 표시)
+    ctx.beginPath(); ctx.rect(x0, yTop, w, yBot - yTop); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+    ctx.lineWidth = 1;
+    for(let yy = yTop - w; yy < yBot; yy += 6){
+      ctx.beginPath(); ctx.moveTo(x0, yy + w); ctx.lineTo(x0 + w, yy); ctx.stroke();
+    }
+    ctx.fillStyle = '#ffe08a';
+    ctx.fillRect(x0, yTop, w, Math.min(4, Math.max(2, w * 0.6)));
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,224,138,0.95)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0 + 0.5, yTop + 0.5, Math.max(1, w - 1), yBot - yTop - 1);
+  }
+
+  // 클램핑 초과 수치 배지(플롯 상단 모서리, 강조 기둥 바로 위)
+  function drawClampBadge(ctx, txt, side, padL, plotW, yTop){
+    ctx.save();
+    ctx.font = '800 11px ui-monospace, Consolas, monospace';
+    const tw = ctx.measureText(txt).width;
+    const bw = Math.min(plotW - 4, Math.ceil(tw) + 14), bh = 18;
+    const bx = side === 'left' ? padL + 2 : padL + plotW - bw - 2;
+    const by = Math.max(1, yTop - bh - 4);
+    roundRect(ctx, bx, by, bw, bh, 6);
+    ctx.fillStyle = 'rgba(56,22,4,0.96)'; ctx.fill();
+    ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#ffd08a';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, bx + 7, by + bh / 2 + 0.6);
+    ctx.restore();
+  }
+
+  function drawHistogram(){
+    if(state.mode === 'separate'){
+      PANEL_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
+    }else{
+      drawHistPanel(overlayCanvas, null, HIST_OVL_H);
+    }
+    updateRangeBars();
+  }
+
+  function drawOrigSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal){
+    if(!state.showOrigHist) return;
+    const orig = state.stats.orig[chKey].hist;
+    ctx.beginPath();
+    ctx.moveTo(xOf(0), yBot);
+    for(let v = 0; v < 256; v++){
+      const y = valueToY(orig[v], maxVal, yTop, yBot);
+      ctx.lineTo(xOf(v), y);
+      ctx.lineTo(xOf(v + 1), y);
+    }
+    ctx.lineTo(xOf(256), yBot);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[chKey] + '18';
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = COLORS[chKey];
+    ctx.setLineDash([5, 3]);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHistPanel(cv, chKey, cssH){
+    const panelEl = cv.parentElement;
+    const cssW = Math.max(220, Math.round((panelEl ? panelEl.clientWidth : 700) - 16));
+    const ctx = setHistCanvasSize(cv, cssW, cssH);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.fillStyle = '#0b1220';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    const padL = 54, padR = 16, padT = 26, padB = 34;
+    const plotW = cssW - padL - padR;
+    const plotH = cssH - padT - padB;
+    const yTop = padT, yBot = padT + plotH;
+    const geom = { cssW, cssH, padL, padR, padT, padB, plotW, plotH, yTop, yBot, pill: null };
+    cv._geom = geom;
+    const xOf = v => padL + (v / 256) * plotW;
+
+    if(!state.stats){
+      ctx.fillStyle = '#6f84a6';
+      ctx.font = '14px "Malgun Gothic", system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('이미지를 불러오면 여기에 히스토그램과 그 아래 영역 조절 바가 표시됩니다.', cssW / 2, cssH / 2);
+      return;
+    }
+
+    const chs = chKey ? [chKey] : CHS;
+    const isLog = state.scale === 'log';
+    geom.boundaries = [];
+    chs.forEach(k => {
+      const rr = state.range[k];
+      if(rr.min > 0 && rr.min < 255) geom.boundaries.push(xOf(rr.min));
+      if(rr.max > 0 && rr.max < 255) geom.boundaries.push(xOf(rr.max));
+    });
+
+    // ---- Y축 스케일 기준 ----
+    // 기본: 0·255 끝단(클램핑)을 제외한 1~254 내부 분포의 최댓값으로 Y축 상한을 잡는다.
+    // (1~254가 모두 0인 극단적 경우에만 0~255 전체 최댓값으로 fallback)
+    // 토글을 끄면 기존처럼 0~255 전체 최댓값을 쓴다.
+    let innerMax = 0, fullMax = 0;
+    chs.forEach(k => {
+      const hc = state.stats.corr[k].hist, ho = state.stats.orig[k].hist;
+      for(let v = 0; v < 256; v++){
+        const m = hc[v] > ho[v] ? hc[v] : ho[v];
+        if(m > fullMax) fullMax = m;
+        if(v >= 1 && v <= 254 && m > innerMax) innerMax = m;
+      }
+    });
+    const usingEndExcluded = state.excludeClipScale && innerMax > 0;
+    const maxVal = usingEndExcluded ? innerMax : Math.max(1, fullMax);
+    // 좁은 캔버스(모바일)에서는 부제와 우상단 pill이 겹치지 않도록 기준 표기를 줄인다
+    const basisTag = usingEndExcluded ? (plotW >= 480 ? ' (1–254 기준)' : (plotW >= 360 ? ' (1–254)' : '')) : '';
+
+    // Y축 상한을 넘는 0·255 클램핑 픽셀(채널별) → 상단 강조 기둥 + ▲ 수치 배지
+    const overflowAt = {};
+    [0, 255].forEach(v => {
+      const list = [];
+      chs.forEach(k => {
+        const c = state.stats.corr[k].hist[v];
+        if(c > maxVal) list.push({ k, c });
+      });
+      if(list.length) overflowAt[v] = list;
+    });
+    geom.axis = { maxVal, innerMax, fullMax, usingEndExcluded, excludeEnds: state.excludeClipScale, overflowAt };
+    const badgeTxt = {};
+    [0, 255].forEach(v => {
+      const list = overflowAt[v]; if(!list) return;
+      if(chKey){
+        badgeTxt[v] = `▲ ${v}: ${fmtInt(list[0].c)}px`;
+      }else if(list.length === 1){
+        badgeTxt[v] = `▲ ${v}: ${list[0].k} ${fmtInt(list[0].c)}px`;
+      }else{
+        badgeTxt[v] = `▲ ${v}: ` + list.map(o => `${o.k} ${fmtCompact(o.c)}`).join(' · ');
+      }
+    });
+
+    ctx.save();
+    ctx.font = '800 11px ui-monospace, Consolas, monospace';
+    const badgePadL = badgeTxt[0] ? Math.min(plotW - 4, Math.ceil(ctx.measureText(badgeTxt[0]).width) + 14) + 8 : 0;
+    const badgePadR = badgeTxt[255] ? Math.min(plotW - 4, Math.ceil(ctx.measureText(badgeTxt[255]).width) + 14) + 8 : 0;
+    const hintAvail = plotW - badgePadL - badgePadR - 6;
+
+    // top manipulation hint (shortened when free room is small, e.g. on phones / beside clamp badges)
+    ctx.font = '600 11.5px "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillStyle = '#7d92b2';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if(hintAvail > 80){
+      let hintTxt = chKey
+        ? '드래그 = 영역 좌우 이동(밝기) · Shift+드래그 / 휠 = 폭 조절(명암) · 아래 조절 바: 핸들=최소/최대, 가운데=이동'
+        : '드래그 = 선택 채널 영역 좌우 이동 · Shift+드래그 / 휠 = 폭 조절 · 아래 전체(RGB) 바에서 대상 채널 선택';
+      if(ctx.measureText(hintTxt).width > hintAvail){
+        hintTxt = chKey ? '드래그=이동 · Shift+드래그/휠=폭 · 아래 바에서 미세 조절' : '드래그=이동 · Shift+드래그/휠=폭 · 아래 바에서 선택';
+      }
+      if(ctx.measureText(hintTxt).width > hintAvail){
+        hintTxt = chKey ? '드래그=이동 · Shift/휠=폭' : '드래그=이동 · Shift/휠=폭';
+      }
+      if(ctx.measureText(hintTxt).width <= hintAvail){
+        ctx.fillText(hintTxt, padL + badgePadL + (plotW - badgePadL - badgePadR) / 2, 12);
+      }
+    }
+    ctx.restore();
+
+    const valueToY = (c, maxVal, yT, yB) => {
+      const cc = Math.min(c, maxVal);   // 상한 초과(끝단 클램핑)는 플롯 상단에 고정
+      const frac = isLog ? Math.log10(cc + 1) / Math.log10(maxVal + 1) : cc / maxVal;
+      return yB - frac * (yB - yT);
+    };
+
+    // ---- frames, grid, clipping zone ----
+    ctx.fillStyle = 'rgba(239,68,68,0.20)';
+    ctx.fillRect(xOf(250), yTop, xOf(256) - xOf(250), yBot - yTop);
+    for(let v = 0; v <= 255; v += 25){
+      const x = xOf(v) + 0.5;
+      if(v === 0 || v === 250) ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      else if(v % 50 === 0) ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      else ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+    ctx.beginPath(); ctx.moveTo(xOf(256) - 0.5, yTop); ctx.lineTo(xOf(256) - 0.5, yBot); ctx.stroke();
+    ctx.strokeStyle = '#2a3c60'; ctx.lineWidth = 1;
+    ctx.strokeRect(padL + 0.5, yTop + 0.5, plotW - 1, yBot - yTop - 1);
+
+    // x axis labels
+    ctx.fillStyle = '#9fb3d1';
+    ctx.font = '11.5px ui-monospace, Consolas, monospace';
+    ctx.textBaseline = 'top';
+    [0, 50, 100, 150, 200, 255].forEach(v => {
+      const x = (v === 255) ? xOf(256) : xOf(v);
+      ctx.textAlign = v === 0 ? 'left' : v === 255 ? 'right' : 'center';
+      ctx.fillText(String(v), x, yBot + 7);
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      const tx = clamp(x, padL, padL + plotW) + 0.5;
+      ctx.moveTo(tx, yBot); ctx.lineTo(tx, yBot + 4); ctx.stroke();
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7d92b2';
+    ctx.font = '11px "Malgun Gothic", sans-serif';
+    ctx.fillText('밝기 값 (0–255)', padL + plotW / 2, yBot + 21);
+
+    // y labels
+    ctx.font = '10.5px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#7d92b2';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const ticks = isLog ? logTicks(maxVal) : [maxVal, maxVal / 2];
+    ticks.forEach(t => {
+      const frac = isLog ? Math.log10(t + 1) / Math.log10(maxVal + 1) : t / maxVal;
+      const y = yBot - frac * (yBot - yTop);
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath(); ctx.moveTo(padL, y + 0.5); ctx.lineTo(padL + plotW, y + 0.5); ctx.stroke();
+      const txt = t >= 1000 ? (t / 1000).toFixed(t >= 10000 ? 0 : 1) + 'k' : String(Math.round(t));
+      ctx.fillText(txt, padL - 6, clamp(y, yTop + 7, yBot - 7));
+    });
+
+    const allEq = CHS.every(k => state.range[k].min === state.range.R.min && state.range[k].max === state.range.R.max);
+
+    // ---- selected input-range band (behind bars) ----
+    if(chKey){
+      const r = state.range[chKey];
+      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
+      if(b > a){
+        ctx.fillStyle = COLORS[chKey] + '1f';
+        ctx.fillRect(xOf(a), yTop, xOf(b) - xOf(a), yBot - yTop);
+      }
+    }else if(allEq){
+      const r = state.range.R;
+      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
+      if(b > a){
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(xOf(a), yTop, xOf(b) - xOf(a), yBot - yTop);
+      }
+    }
+
+    // ---- bars ----
+    if(chKey){
+      const hc = state.stats.corr[chKey].hist;
+      ctx.fillStyle = COLORS[chKey];
+      ctx.globalAlpha = 0.9;
+      for(let v = 0; v < 256; v++){
+        const c = hc[v]; if(!c) continue;
+        const y = valueToY(c, maxVal, yTop, yBot);
+        const x0 = xOf(v), x1 = xOf(v + 1);
+        ctx.fillRect(x0, y, Math.max(1, x1 - x0), yBot - y);
+      }
+      ctx.globalAlpha = 1;
+      drawOrigSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal);
+    }else{
+      CHS.forEach(k => {
+        const hc = state.stats.corr[k].hist;
+        ctx.beginPath();
+        ctx.moveTo(xOf(0), yBot);
+        for(let v = 0; v < 256; v++){
+          const y = valueToY(hc[v], maxVal, yTop, yBot);
+          ctx.lineTo(xOf(v), y);
+          ctx.lineTo(xOf(v + 1), y);
+        }
+        ctx.lineTo(xOf(256), yBot);
+        ctx.closePath();
+        ctx.fillStyle = COLORS[k] + '55';
+        ctx.fill();
+        ctx.strokeStyle = COLORS[k];
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        drawOrigSilhouette(ctx, k, xOf, valueToY, yTop, yBot, maxVal);
+      });
+    }
+
+    // ---- dim outside the chosen range + boundary lines ----
+    chs.forEach(k => {
+      const r = state.range[k];
+      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
+      ctx.fillStyle = 'rgba(7,12,22,0.60)';
+      if(a > 0) ctx.fillRect(xOf(0), yTop, xOf(a) - xOf(0), yBot - yTop);
+      if(b < 255) ctx.fillRect(xOf(b), yTop, xOf(256) - xOf(b), yBot - yTop);
+      if(!(k !== chKey && allEq && chKey === null)){
+        ctx.strokeStyle = COLORS[k];
+        ctx.lineWidth = 2;
+        if(r.min > 0 && r.min < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.min), yTop); ctx.lineTo(xOf(r.min), yBot); ctx.stroke(); }
+        if(r.max > 0 && r.max < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.max), yTop); ctx.lineTo(xOf(r.max), yBot); ctx.stroke(); }
+      }
+    });
+    if(!chKey && allEq){
+      const r = state.range.R;
+      ctx.strokeStyle = '#e6edf7';
+      ctx.lineWidth = 2;
+      if(r.min > 0 && r.min < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.min), yTop); ctx.lineTo(xOf(r.min), yBot); ctx.stroke(); }
+      if(r.max > 0 && r.max < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.max), yTop); ctx.lineTo(xOf(r.max), yBot); ctx.stroke(); }
+    }
+
+    // ---- 0·255 클램핑 초과 강조 기둥 (Y축 상한 초과분은 플롯 상단까지 꽉 채워 그림) ----
+    const binW = plotW / 256;
+    [0, 255].forEach(v => {
+      const list = overflowAt[v]; if(!list) return;
+      const totalW = Math.max(binW, list.length * 4 + 1);
+      const subW = totalW / list.length;
+      list.forEach((o, i) => {
+        const cx0 = v === 0 ? xOf(0) + i * subW : xOf(256) - totalW + i * subW;
+        drawClampColumn(ctx, cx0, subW, yTop, yBot, chKey ? '#c2410c' : COLORS[o.k]);
+      });
+    });
+
+    // ---- outside-of-data indicator tags (bottom-left / bottom-right inside plot) ----
+    const drawOutsideTag = (txt, side) => {
+      ctx.font = '700 10.5px ui-monospace, Consolas, monospace';
+      const tw = ctx.measureText(txt).width;
+      const bw = Math.ceil(tw) + 14, bh = 18;
+      const bx = side === 'left' ? padL + 5 : padL + plotW - bw - 5;
+      const by = yBot - bh - 4;
+      roundRect(ctx, bx, by, bw, bh, 5);
+      ctx.fillStyle = 'rgba(9,15,28,0.92)'; ctx.fill();
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, bx + 7, by + bh / 2 + 0.5);
+    };
+    if(chKey){
+      const r = state.range[chKey];
+      if(r.min < 0) drawOutsideTag(`◀ ${r.min} 데이터 밖`, 'left');
+      if(r.max > 255) drawOutsideTag(`${r.max} 데이터 밖 ▶`, 'right');
+    }else{
+      const lo = Math.min(...CHS.map(k => state.range[k].min));
+      const hi = Math.max(...CHS.map(k => state.range[k].max));
+      if(lo < 0) drawOutsideTag(`◀ ${lo} 데이터 밖`, 'left');
+      if(hi > 255) drawOutsideTag(`${hi} 데이터 밖 ▶`, 'right');
+    }
+
+    // peak marker + labels, or overlay legend
+    if(chKey){
+      const cs = state.stats.corr[chKey];
+      if(cs.peak >= 0){
+        const px = xOf(cs.peak + 0.5);
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, yTop); ctx.lineTo(px, yBot); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.font = '800 13px "Malgun Gothic", system-ui, sans-serif';
+      ctx.fillStyle = COLORS[chKey];
+      ctx.fillText(`${chKey} 채널`, padL + 8, yTop + 5);
+      ctx.font = '10.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = '#7d92b2';
+      const subTxt = `${isLog ? '로그 · ' : ''}보정 최대 ${fmtInt(maxVal)}px${basisTag} · 원본 ┈ 점선`;
+      ctx.fillText(subTxt, padL + 8, yTop + 23);
+      if(cs.peak >= 0){
+        const lo = padL + 8 + ctx.measureText(subTxt).width + 12, hi = padL + plotW - 190;
+        if(hi > lo){
+          const lx = clamp(xOf(cs.peak + 0.5), lo, hi);
+          const peakClamped = (cs.peak === 0 || cs.peak === 255) && overflowAt[cs.peak] && overflowAt[cs.peak].some(o => o.k === chKey);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 10.5px ui-monospace, Consolas, monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText('▲ 피크 ' + cs.peak + (peakClamped ? ' (클램핑)' : ''), lx, yTop + 6);
+        }
+      }
+    }else{
+      let lx = padL + 10;
+      ctx.font = '800 12.5px "Malgun Gothic", system-ui, sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      CHS.forEach(k => {
+        ctx.fillStyle = COLORS[k];
+        ctx.fillText(`■ ${k}`, lx, yTop + plotH - 24);
+        lx += 46;
+      });
+      ctx.font = '10.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = '#7d92b2';
+      ctx.fillText(`${isLog ? '로그 스케일 · ' : ''}보정 최대 ${fmtInt(maxVal)}px${basisTag} · 원본 ┈ 점선`, padL + 10, yTop + 5);
+    }
+
+    // ---- range pill (top right) ----
+    let pillTxt;
+    if(chKey){
+      const r = state.range[chKey];
+      pillTxt = `[${r.min}, ${r.max}]  ×${(255 / (r.max - r.min)).toFixed(2)}`;
+    }else{
+      pillTxt = allEq
+        ? `RGB [${state.range.R.min}, ${state.range.R.max}]  ×${(255 / (state.range.R.max - state.range.R.min)).toFixed(2)}`
+        : CHS.map(k => `${k}[${state.range[k].min},${state.range[k].max}]`).join(' ');
+    }
+    ctx.font = '700 11px ui-monospace, Consolas, monospace';
+    const tw = ctx.measureText(pillTxt).width;
+    const pw = Math.ceil(tw) + 16, ph = 20;
+    const pillX = padL + plotW - pw - 8, pillY = yTop + 5;
+    roundRect(ctx, pillX, pillY, pw, ph, 8);
+    ctx.fillStyle = 'rgba(9,15,28,0.88)'; ctx.fill();
+    ctx.strokeStyle = chKey ? COLORS[chKey] : '#93c5fd';
+    ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#eef4ff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pillTxt, pillX + pw / 2, pillY + ph / 2 + 0.5);
+    geom.pill = { x: pillX, y: pillY, w: pw, h: ph };
+
+    // ---- endpoint clamp overflow badges (top corners, right above the clamped column) ----
+    if(badgeTxt[0]) drawClampBadge(ctx, badgeTxt[0], 'left', padL, plotW, yTop);
+    if(badgeTxt[255]) drawClampBadge(ctx, badgeTxt[255], 'right', padL, plotW, yTop);
+
+    // ---- hover guide ----
+    if(state.hoverValue !== null && state.hoverCanvas === cv){
+      const x = xOf(state.hoverValue + 0.5);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // ---------------- histogram pointer manipulation ----------------
+  let histDrag = null;
+
+  function canvasPos(cv, e){
+    const r = cv.getBoundingClientRect();
+    const g = cv._geom;
+    if(!g || !r.width) return { x:0, y:0 };
+    return { x: (e.clientX - r.left) * (g.cssW / r.width), y: (e.clientY - r.top) * (g.cssH / r.height) };
+  }
+
+  function histDragTargets(chKey){
+    if(chKey) return state.link ? CHS : [chKey];
+    const t = state.overlayTarget;
+    return (t === 'ALL') ? CHS : [t];
+  }
+
+  function attachHistCanvasEvents(cv){
+    cv.addEventListener('pointerdown', e => {
+      if(!state.stats) return;
+      const g = cv._geom; if(!g) return;
+      const p = canvasPos(cv, e);
+      if(p.y < g.yTop || p.y > g.yBot || p.x < g.padL || p.x > g.padL + g.plotW) return;
+      const chKey = cv._ch;
+      const targets = histDragTargets(chKey);
+      const startRanges = {};
+      targets.forEach(k => { startRanges[k] = { ...state.range[k] }; });
+      histDrag = { cv, chKey, targets, startRanges, type: e.shiftKey ? 'width' : 'move', startX: p.x, pointerId: e.pointerId };
+      try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+      hideTooltip();
+      cv.style.cursor = histDrag.type === 'width' ? 'zoom-in' : 'ew-resize';
+      e.preventDefault();
+    });
+
+    cv.addEventListener('pointermove', e => {
+      if(!state.stats) return;
+      const g = cv._geom; if(!g) return;
+      const p = canvasPos(cv, e);
+      if(histDrag && histDrag.cv === cv){
+        const dv = (p.x - histDrag.startX) / g.plotW * 256;
+        if(histDrag.type === 'move'){
+          const d = Math.round(dv);
+          histDrag.targets.forEach(k => {
+            const r = histDrag.startRanges[k];
+            const w = r.max - r.min;
+            const mn = clamp(r.min + d, TRACK_MIN, TRACK_MAX - w);
+            state.range[k] = { min: mn, max: mn + w };
+          });
+        }else{
+          const d = Math.round(dv);
+          histDrag.targets.forEach(k => {
+            const r = histDrag.startRanges[k];
+            const c = (r.min + r.max) / 2;
+            const w = clamp((r.max - r.min) + d, MIN_RANGE, TRACK_SPAN);
+            let mn = Math.round(c - w / 2), mx = mn + w;
+            if(mn < TRACK_MIN){ mn = TRACK_MIN; mx = mn + w; }
+            if(mx > TRACK_MAX){ mx = TRACK_MAX; mn = mx - w; }
+            state.range[k] = { min: mn, max: mn + w };
+          });
+        }
+        scheduleUpdate();
+        return;
+      }
+      const inPlot = p.x >= g.padL && p.x <= g.padL + g.plotW && p.y >= g.yTop && p.y <= g.yBot;
+      cv.style.cursor = inPlot ? (e.shiftKey ? 'zoom-in' : 'ew-resize') : 'default';
+      if(inPlot) updateHistHover(e, p, cv);
+      else hideTooltip();
+    });
+
+    cv.addEventListener('pointerleave', () => {
+      if(!histDrag){ hideTooltip(); cv.style.cursor = 'default'; }
+    });
+
+    cv.addEventListener('wheel', e => {
+      if(!state.stats) return;
+      const g = cv._geom; if(!g) return;
+      const p = canvasPos(cv, e);
+      if(p.x < g.padL || p.x > g.padL + g.plotW || p.y < g.yTop || p.y > g.yBot) return;
+      e.preventDefault();
+      const targets = histDragTargets(cv._ch);
+      const f = e.deltaY < 0 ? 1 / 1.05 : 1.05;   // wheel up = narrower (higher contrast)
+      targets.forEach(k => {
+        const r = state.range[k];
+        const c = (r.min + r.max) / 2;
+        const w = clamp(Math.round((r.max - r.min) * f), MIN_RANGE, TRACK_SPAN);
+        let mn = Math.round(c - w / 2), mx = mn + w;
+        if(mn < TRACK_MIN){ mn = TRACK_MIN; mx = mn + w; }
+        if(mx > TRACK_MAX){ mx = TRACK_MAX; mn = mx - w; }
+        state.range[k] = { min: mn, max: mn + w };
+      });
+      scheduleUpdate();
+    }, { passive:false });
+  }
+
+  function endHistDrag(){
+    if(!histDrag) return;
+    try{ histDrag.cv.releasePointerCapture(histDrag.pointerId); }catch(_){}
+    histDrag = null;
+  }
+  window.addEventListener('pointerup', endHistDrag);
+  window.addEventListener('pointercancel', endHistDrag);
+
+  // ---------------- histogram hover tooltip ----------------
+  function updateHistHover(e, p, cv){
+    const g = cv._geom;
+    if(!g){ hideTooltip(); return; }
+    const v = clamp(Math.floor((p.x - g.padL) / g.plotW * 256), 0, 255);
+    if(v !== state.hoverValue || state.hoverCanvas !== cv){
+      state.hoverValue = v;
+      state.hoverCanvas = cv;
+      drawHistogram();
+    }
+    const s = state.stats;
+    const row = k => {
+      const c = s.corr[k].hist[v], o = s.orig[k].hist[v];
+      return `<div class="tt-row"><span class="dot" style="background:${COLORS[k]}"></span>` +
+        `<span style="color:${COLORS[k]};font-weight:700;">${k}</span>` +
+        `<span class="cnt num">보정 ${fmtInt(c)}px <span class="pct">(${(c / s.n * 100).toFixed(2)}%)</span></span>` +
+        `<span class="pct num">· 원본 ${fmtInt(o)}px</span></div>`;
+    };
+    let note = '';
+    if(v === 0) note = '<div style="color:#ff8f8f;font-size:11px;margin-top:3px;">◆ 0 클리핑(암부 잘림) 구간</div>';
+    else if(v >= 250) note = '<div style="color:#ff8f8f;font-size:11px;margin-top:3px;">◆ 250–255 포화/클리핑 참고 구간</div>';
+    histTooltip.innerHTML = `<div class="tt-title">밝기 값 <b class="num">${v}</b></div>` + row('R') + row('G') + row('B') + note;
+    histTooltip.style.display = 'block';
+
+    const ttW = histTooltip.offsetWidth, ttH = histTooltip.offsetHeight;
+    const wrapRect = histWrap.getBoundingClientRect();
+    let left = (e.clientX - wrapRect.left) + 16;
+    if(left + ttW > wrapRect.width - 6) left = (e.clientX - wrapRect.left) - ttW - 16;
+    left = clamp(left, 4, wrapRect.width - ttW - 4);
+    let top = (e.clientY - wrapRect.top) - ttH - 12;
+    if(top < 4) top = (e.clientY - wrapRect.top) + 18;
+    top = clamp(top, 4, wrapRect.height - ttH - 4);
+    histTooltip.style.left = left + 'px';
+    histTooltip.style.top = top + 'px';
+  }
+
+  function hideTooltip(){
+    histTooltip.style.display = 'none';
+    if(state.hoverValue !== null || state.hoverCanvas){
+      state.hoverValue = null;
+      state.hoverCanvas = null;
+      if(state.stats){
+        if(state.mode === 'separate') PANEL_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
+        else drawHistPanel(overlayCanvas, null, HIST_OVL_H);
+      }
+    }
+  }
+
+  // ---------------- stats table ----------------
+  function renderStats(){
+    const s = state.stats;
+    if(!s) return;
+    const o = s.orig, c = s.corr;
+    const cell = (v, cls = '') => `<td class="num ${cls}">${v}</td>`;
+    const rows = [];
+    const row = (label, fn) => {
+      rows.push(`<tr><td>${label}</td>` +
+        CHS.map(ch => cell(fn(o[ch]), 'ch-' + ch.toLowerCase())).join('') +
+        CHS.map(ch => cell(fn(c[ch]), 'ch-' + ch.toLowerCase() + ' grp-sep')).join('') + `</tr>`);
+    };
+    row('평균 값', x => fmt1(x.mean));
+    row('중앙값', x => fmt1(x.median));
+    row('표준편차', x => fmt1(x.std));
+    row('주 피크 (0–255)', x => x.peak < 0 ? '–' : x.peak);
+    row('최소값 (관측)', x => x.min < 0 ? '–' : x.min);
+    row('최대값 (관측)', x => x.max < 0 ? '–' : x.max);
+    row('0 클리핑 비율', x => fmt2(x.clip0) + '%');
+    row('255 클리핑 비율', x => fmt2(x.clip255) + '%');
+    row('클리핑 합계 (0 또는 255)', x => fmt2(x.clip) + '%');
+    rows.push(`<tr><td>평균 변화 Δ (보정 − 원본)</td>` +
+      CHS.map(ch => `<td class="num" style="color:var(--muted);text-align:right;">–</td>`).join('') +
+      CHS.map(ch => cell(signed1(c[ch].mean - o[ch].mean), 'ch-' + ch.toLowerCase() + ' grp-sep best')).join('') + `</tr>`);
+    statsBody.innerHTML = rows.join('');
+  }
+
+  // ---------------- histogram mode/scale toggles ----------------
+  modeSeg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    state.mode = b.dataset.mode;
+    [...modeSeg.children].forEach(x => x.classList.toggle('active', x === b));
+    applyHistModeVisibility();
+    drawHistogram();
+  });
+  scaleSeg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    state.scale = b.dataset.scale;
+    [...scaleSeg.children].forEach(x => x.classList.toggle('active', x === b));
+    drawHistogram();
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    syncHeaderOffset();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { applyViewScale(); drawHistogram(); }, 120);
+  });
+  if(window.ResizeObserver && headerEl){
+    new ResizeObserver(() => { syncHeaderOffset(); if(state.origData) applyViewScale(); }).observe(headerEl);
+  }
+  window.addEventListener('load', () => { syncHeaderOffset(); if(state.origData) applyViewScale(); });
+
+  // ---------------- export: CSV ----------------
+  function csvCell(v){
+    const s = String(v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function buildCSV(){
+    const s = state.stats;
+    const rows = [];
+    rows.push(['RGB 히스토그램 분석·보정 요약']);
+    rows.push(['생성 시각', new Date().toLocaleString('ko-KR')]);
+    rows.push(['파일명', state.fileName]);
+    rows.push(['이미지 크기(px)', state.width + ' x ' + state.height]);
+    rows.push(['분석 영역', state.roi
+      ? `ROI (${s.region.x1},${s.region.y1})-(${s.region.x2},${s.region.y2}) / ${s.region.w}x${s.region.h}px`
+      : '전체 이미지']);
+    rows.push(['분석 영역 픽셀 수', s.n]);
+    rows.push([]);
+    rows.push(['보정 설정']);
+    rows.push(['방식', '입력 영역 [최소, 최대] → 출력 0~255 선형 매핑']);
+    rows.push(['히스토그램 Y축 기준', state.excludeClipScale ? '1~254 내부 분포 최댓값(0·255 끝단 클램핑 제외, 초과분은 상단 강조 기둥·▲ 수치)' : '0~255 전체 최댓값 포함', state.scale === 'log' ? '로그 스케일' : '선형 스케일']);
+    rows.push(['R·G·B 연동', state.link ? '연동' : '채널별 개별']);
+    rows.push(['공식', 'new = clamp(round((old - min) / (max - min) * 255), 0, 255)']);
+    rows.push(['채널', '입력 최소(min)', '입력 최대(max)', '폭(width)', '중심(center)', '등가 곱하기(gain)', '등가 더하기(offset)', '수식']);
+    CHS.forEach(ch => {
+      const rng = state.range[ch];
+      const eq = eqParams(ch);
+      rows.push([ch, rng.min, rng.max, eq.w, ((rng.min + rng.max) / 2).toFixed(1), eq.g.toFixed(4), eq.o.toFixed(2), formulaStr(ch)]);
+    });
+    rows.push([]);
+    rows.push(['지표', '원본_R', '원본_G', '원본_B', '보정_R', '보정_G', '보정_B']);
+    const put = (label, fn) => {
+      rows.push([label,
+        ...CHS.map(ch => fn(s.orig[ch])),
+        ...CHS.map(ch => fn(s.corr[ch]))]);
+    };
+    put('평균', x => x.mean.toFixed(2));
+    put('중앙값', x => x.median.toFixed(2));
+    put('표준편차', x => x.std.toFixed(2));
+    put('주 피크(0-255)', x => x.peak < 0 ? '-' : x.peak);
+    put('주 피크 픽셀 수', x => x.peakCount);
+    put('최소값(관측)', x => x.min < 0 ? '-' : x.min);
+    put('최대값(관측)', x => x.max < 0 ? '-' : x.max);
+    put('0 클리핑 비율(%)', x => x.clip0.toFixed(2));
+    put('255 클리핑 비율(%)', x => x.clip255.toFixed(2));
+    put('클리핑 합계(0 또는 255, %)', x => x.clip.toFixed(2));
+    rows.push([]);
+    rows.push(['평균 변화(보정-원본)', 'R', 'G', 'B']);
+    rows.push(['Δ평균', ...CHS.map(ch => (s.corr[ch].mean - s.orig[ch].mean).toFixed(2))]);
+    rows.push([]);
+    rows.push(['히스토그램 원시 카운트 (밝기값 0-255)']);
+    rows.push(['밝기값', '원본_R', '원본_G', '원본_B', '보정_R', '보정_G', '보정_B']);
+    for(let v = 0; v < 256; v++){
+      rows.push([v, s.orig.R.hist[v], s.orig.G.hist[v], s.orig.B.hist[v], s.corr.R.hist[v], s.corr.G.hist[v], s.corr.B.hist[v]]);
+    }
+    return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+  }
+
+  function downloadBlob(blob, filename){
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
+  function baseName(){
+    const n = state.fileName || 'image';
+    return n.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 40);
+  }
+
+  btnCsv.addEventListener('click', () => {
+    if(!state.stats) return;
+    const csv = buildCSV();
+    downloadBlob(new Blob([csv], { type:'text/csv;charset=utf-8' }), `RGB_histogram_${baseName()}_${stamp()}.csv`);
+    toast('CSV 파일을 저장했습니다.');
+  });
+
+  // ---------------- export: histogram PNG ----------------
+  btnPng.addEventListener('click', () => {
+    if(!state.stats) return;
+    const s = state.stats;
+    const canvases = state.mode === 'separate'
+      ? PANEL_ORDER.map(ch => sepCanvases[ch])
+      : [overlayCanvas];
+    const CW = 1280, pad = 36;
+    const histW = CW - pad * 2;
+    const gap = 10;
+    const parts = canvases.map(cv => {
+      const g = cv._geom || { cssW: cv.width || 1, cssH: cv.height || 1 };
+      return { cv, h: Math.round(histW * g.cssH / g.cssW) };
+    });
+    const histTotalH = parts.reduce((sum, p) => sum + p.h, 0) + gap * (parts.length - 1);
+    const headerH = 172, footerH = 50;
+    const CH = headerH + histTotalH + footerH;
+
+    const c = document.createElement('canvas');
+    c.width = CW; c.height = CH;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, CW, CH);
+
+    const regionTxt = state.roi
+      ? `ROI (${s.region.x1},${s.region.y1})–(${s.region.x2},${s.region.y2}) ${s.region.w}×${s.region.h}px`
+      : `전체 이미지 ${state.width}×${state.height}px`;
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 26px "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillText('RGB 히스토그램 분석 · 보정 (입력 영역 → 0~255)', pad, 42);
+    ctx.font = '13.5px "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillStyle = '#9fb3d1';
+    ctx.fillText(`${state.fileName}  ·  ${regionTxt}  ·  히스토그램: ${state.mode === 'separate' ? '채널 분리 (B/G/R)' : '3채널 겹침'} / ${state.scale === 'log' ? '로그' : '선형'} / Y축 ${state.excludeClipScale ? '1–254 기준(끝단 클램핑 제외)' : '0–255 전체'}  ·  ${new Date().toLocaleString('ko-KR')}`, pad, 68);
+
+    ctx.fillStyle = '#e6edf7';
+    ctx.font = '700 13px ui-monospace, Consolas, monospace';
+    ctx.fillText(`입력 영역  R [${state.range.R.min}, ${state.range.R.max}] · G [${state.range.G.min}, ${state.range.G.max}] · B [${state.range.B.min}, ${state.range.B.max}]`, pad, 94);
+    ctx.fillText(`등가 공식  ${formulaStr('R')}   |   ${formulaStr('G')}   |   ${formulaStr('B')}`, pad, 118);
+
+    ctx.font = '13px "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(`보정 후 평균  R ${fmt1(s.corr.R.mean)} · G ${fmt1(s.corr.G.mean)} · B ${fmt1(s.corr.B.mean)}   |   원본 평균  R ${fmt1(s.orig.R.mean)} · G ${fmt1(s.orig.G.mean)} · B ${fmt1(s.orig.B.mean)}   |   보정 후 클리핑  R ${fmt2(s.corr.R.clip)}% · G ${fmt2(s.corr.G.clip)}% · B ${fmt2(s.corr.B.clip)}%`, pad, 144);
+
+    let yy = headerH - 12;
+    parts.forEach(p => { ctx.drawImage(p.cv, pad, yy, histW, p.h); yy += p.h + gap; });
+
+    ctx.fillStyle = '#7d92b2';
+    ctx.font = '11.5px "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillText('막대/실선 = 보정 후 분포 · ┈ 점선 실루엣 = 원본(보정 전) 분포 · 밝은 밴드 = 선택한 입력 영역 [최소, 최대] · 빨간 영역 = 250–255 포화/클리핑 참고 · ▲ = 보정 후 주 피크 · 주황 기둥 = Y축 상한 초과 클램핑(0·255)', pad, CH - 18);
+
+    c.toBlob(blob => {
+      if(!blob){ toast('PNG 생성에 실패했습니다.'); return; }
+      downloadBlob(blob, `RGB_histogram_${baseName()}_${stamp()}.png`);
+      toast('히스토그램 PNG를 저장했습니다.');
+    }, 'image/png');
+  });
+
+  // ---------------- export: corrected image ----------------
+  function saveCorrected(type){
+    if(!state.origData) return;
+    const c = document.createElement('canvas');
+    c.width = state.width; c.height = state.height;
+    const ctx = c.getContext('2d');
+    ctx.putImageData(state.corrData, 0, 0);
+    if(type === 'image/jpeg'){
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const ext = type === 'image/png' ? 'png' : 'jpg';
+    c.toBlob(blob => {
+      if(!blob){ toast('이미지 저장에 실패했습니다.'); return; }
+      downloadBlob(blob, `${baseName()}_보정_${stamp()}.${ext}`);
+      toast(`${ext.toUpperCase()} 이미지를 저장했습니다.`);
+    }, type, type === 'image/jpeg' ? 0.95 : undefined);
+  }
+  btnSavePng.addEventListener('click', () => saveCorrected('image/png'));
+  btnSaveJpg.addEventListener('click', () => saveCorrected('image/jpeg'));
+
+  // ---------------- init ----------------
+  buildHistStack();
+  buildChannelSummary();
+  buildLUT();
+  syncControls();
+  drawHistogram();
+})();
+</script>
+</body>
+</html>

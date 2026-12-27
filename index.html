@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RGB 히스토그램 분석·보정기</title>
+<title>RGB 히스토그램 분석·보정기 v2.1 · ROI 박스 + 봉오리 보존 자동 보정</title>
 <style>
   :root{
     --bg:#0b1220;
@@ -305,14 +305,65 @@
   .ch-sum .cs-range{font-weight:800;font-size:13px;color:#fff;}
   .ch-sum .cs-meta{color:var(--muted);}
   .ch-sum .cs-reset{margin-left:auto;padding:3px 8px;font-size:11px;}
+
+  /* ================= v2: ROI 박스 도구 + ROI 기준 자동 시프트·증폭 ================= */
+  .btn.roi-tool.active{background:#0f766e;border-color:#14b8a6;color:#e6fffb;}
+  .btn.roi-tool.active:hover{background:#0d9488;}
+  .btn.roi-tool .rt-state{font-size:11px;font-weight:700;opacity:.9;}
+  .roi-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;}
+  @media (min-width:1700px){ .roi-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));} }
+  @media (max-width:480px){ .roi-stat-grid{grid-template-columns:1fr;} }
+  .rstat-chip{background:#0a1120;border:1px solid var(--line);border-left:4px solid #888;border-radius:8px;padding:6px 9px;min-width:0;}
+  .rstat-chip.rs-r{border-left-color:var(--R);} .rstat-chip.rs-g{border-left-color:var(--G);} .rstat-chip.rs-b{border-left-color:var(--B);} .rstat-chip.rs-l{border-left-color:#cbd5e1;}
+  .rstat-chip .rs-head{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;color:#cfdcf2;margin-bottom:2px;}
+  .rstat-chip.rs-r .rs-head{color:#ff8f9a;} .rstat-chip.rs-g .rs-head{color:#7ee2a0;} .rstat-chip.rs-b .rs-head{color:#8ab8ff;} .rstat-chip.rs-l .rs-head{color:#e2e8f0;}
+  .rstat-chip .rs-main{font-size:12.5px;color:#e6edf7;font-weight:700;white-space:nowrap;}
+  .rstat-chip .rs-main b{color:#fff;}
+  .rstat-chip .rs-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rstat-basis{font-size:11.5px;color:var(--muted);margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .rs-tag{font-size:11px;font-weight:700;color:#fde68a;border:1px solid #a16207;border-radius:20px;padding:1px 9px;white-space:nowrap;}
+
+  #autoCard{background:linear-gradient(180deg,#10283a,#0d1729);border:1px solid #2f6f6a;border-radius:10px;padding:11px 12px 10px;margin-bottom:12px;}
+  #autoCard.applied{border-color:#14b8a6;}
+  .auto-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;}
+  .auto-title{font-weight:800;font-size:13.5px;color:#d9fbf5;}
+  .auto-state{font-size:11px;font-weight:700;border:1px solid #2e4266;border-radius:12px;padding:2px 10px;color:var(--muted);max-width:100%;line-height:1.45;}
+  .auto-state.on{color:#5eead4;border-color:#0f766e;background:rgba(20,184,166,.12);}
+  .auto-state.adjusted{color:#fde68a;border-color:#a16207;background:rgba(250,204,21,.08);}
+  .auto-note{font-size:12px;color:var(--muted);line-height:1.55;margin-bottom:8px;}
+  .auto-note b{color:#d6f3ee;}
+  .auto-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:8px;}
+  .auto-field{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:#cfdcf2;}
+  .auto-field > span{flex:none;width:64px;color:var(--muted);font-weight:600;font-size:11.5px;}
+  .auto-field select{flex:1 1 0;width:100%;min-width:0;max-width:100%;background:#0a1120;border:1px solid #2b3e61;color:var(--text);border-radius:7px;padding:6px 8px;font-size:12.5px;font-weight:600;cursor:pointer;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;}
+  .auto-field select:focus{outline:none;border-color:#14b8a6;}
+  .auto-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .btn.auto-go{background:#0f766e;border-color:#14b8a6;color:#f0fffd;}
+  .btn.auto-go:hover{background:#0d9488;}
+  .auto-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;min-height:30px;align-items:center;}
+  .auto-empty{font-size:12px;color:#6f84a6;}
+  .auto-badge{display:inline-flex;align-items:center;gap:5px 8px;flex-wrap:wrap;background:#08111f;border:1px solid #2b3e61;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--muted);}
+  .auto-badge .ab-name{font-weight:800;font-size:12px;color:#cfdcf2;}
+  .auto-badge .ab-val{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:13px;color:#5eead4;white-space:nowrap;}
+  .auto-badge .ab-sub{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted);white-space:nowrap;}
+  .auto-badge.ab-r{border-color:#7a2f3a;} .auto-badge.ab-r .ab-name{color:#ff8f9a;} .auto-badge.ab-r .ab-val{color:#ffb3bb;}
+  .auto-badge.ab-g{border-color:#1f6b3d;} .auto-badge.ab-g .ab-name{color:#7ee2a0;} .auto-badge.ab-g .ab-val{color:#a7f3c4;}
+  .auto-badge.ab-b{border-color:#2a4a8a;} .auto-badge.ab-b .ab-name{color:#8ab8ff;} .auto-badge.ab-b .ab-val{color:#b3d1ff;}
+  .auto-badge .ab-clip{font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:700;color:#5eead4;white-space:nowrap;}
+  .auto-badge .ab-clip.warn{color:#fde16b;}
+  .auto-badge .ab-clip .ab-clip-detail{font-weight:600;opacity:.85;}
+  .auto-badge .ab-cap{color:#fca5a5;font-size:10.5px;font-weight:700;white-space:nowrap;}
+  .auto-foot{font-size:11.5px;color:var(--muted);margin-top:7px;}
+  .auto-foot b{color:#d6f3ee;}
+  .legend-row .ln-dot{display:inline-block;width:18px;height:0;border-top:2px dotted #94a3b8;margin-right:5px;vertical-align:3px;}
 </style>
 </head>
 <body>
 
 <header class="top">
   <div>
-    <h1>🎛️ RGB 히스토그램 분석·보정기</h1>
-    <div class="sub">각 채널 히스토그램 바로 아래 <b>입력 영역 [최소, 최대] 조절 바</b>로 영역을 좁히면 명암↑ · 데이터(0~255)보다 넓히면 명암↓ · 통째로 좌우로 옮기면 밝기를 실시간으로 보정합니다.</div>
+    <h1>🎛️ RGB 히스토그램 분석·보정기 <span style="font-size:12px;font-weight:700;color:#5eead4;border:1px solid #0f766e;border-radius:20px;padding:1px 9px;vertical-align:2px;white-space:nowrap;">v2.1 · 봉오리 보존 + ROI 박스</span></h1>
+    <div class="sub">이미지 위를 <b>드래그해 박스(ROI)</b>를 치면 <b>그 안 픽셀만의 히스토그램(빨강·초록·파랑·휘도 L)</b>이 바로 계산되고, <b>[⚡ ROI 기준 자동 보정]</b> 한 번으로 박스 분포(봉오리)가 <b>0~255 안쪽에 여백을 두고 잘리지 않도록</b> 시프트·증폭을 자동 적용합니다(기본 출력 여백 12~243 · Gain 상한 2.0×). ROI 박스는 <b>원본에만</b> 보이고 보정본에는 표시되지 않습니다. 기존 <b>영역 조절 바</b> 미세 조정은 그대로 사용합니다.</div>
   </div>
   <div class="load-group">
     <input type="file" id="fileInput" accept="image/*" hidden>
@@ -348,7 +399,7 @@
         <div class="big">🖼️</div>
         <b>이미지를 불러와 주세요</b><br>
         ‘이미지 불러오기’ 버튼 · 파일을 여기로 드래그 · <b>Ctrl+V</b> 붙여넣기
-        <div class="keys">불러온 뒤: <b>클릭</b> = 픽셀 값 확인 · <b>드래그</b> = ROI 영역 분석 · 분할 비교에서는 <b>가운데 경계</b>를 드래그</div>
+        <div class="keys">불러온 뒤: <b>드래그</b> = ROI 박스 선택(원본에만 표시) · <b>클릭</b> = 픽셀 값 확인 · <b>더블클릭·↺</b> = 전체 이미지로 초기화</div>
       </div>
     </div>
     <div class="file-meta" id="fileMeta"></div>
@@ -382,12 +433,15 @@
           </div>
         </div>
       </div>
-      <div class="info-card">
-        <div class="title"><span>⬚ 관심 영역(ROI)</span><span class="mini" id="roiStatus">전체 이미지</span></div>
-        <div id="roiInfo" class="num" style="color:var(--muted);">이미지 위를 드래그하면 그 영역만 히스토그램·통계를 다시 계산합니다. (보정은 이미지 전체에 적용)</div>
+      <div class="info-card" id="roiCard">
+        <div class="title"><span>⬚ ROI 박스 · 관심 영역</span><span class="mini" id="roiStatus">전체 이미지</span></div>
         <div class="roi-btns">
-          <button class="btn small" id="btnResetRoi" type="button">↺ 전체 이미지 초기화</button>
+          <button class="btn small roi-tool active" id="btnRoiTool" type="button" aria-pressed="true" title="켜짐: 이미지 위 드래그가 ROI 박스 선택이 됩니다. 끔: 드래그 없이 클릭으로 픽셀 값만 확인합니다.">⬚ ROI 박스 선택 <span class="rt-state">켜짐</span></button>
+          <button class="btn small" id="btnResetRoi" type="button" title="선택한 ROI 박스를 지우고 전체 이미지 기준으로 되돌립니다 (이미지 더블클릭도 같음).">↺ 전체 이미지로 초기화</button>
         </div>
+        <div id="roiInfo" style="color:var(--muted);margin-top:8px;font-size:12.5px;">이미지 위를 드래그해 박스를 그리면 <b>그 안 픽셀만</b>으로 히스토그램(빨강·초록·파랑·휘도 L)과 통계를 다시 계산합니다. 박스를 다시 그리면 새 ROI로 갱신됩니다.</div>
+        <div class="rstat-basis"><span class="rs-tag" id="roiStatTag">전체 이미지 통계</span><span id="roiStatBasis">평균 · 표준편차(σ) · 최소~최대 · 중앙값</span></div>
+        <div class="roi-stat-grid" id="roiStatChips"></div>
       </div>
     </div>
 
@@ -402,6 +456,56 @@
   <section class="panel">
     <h2>🎚️ 히스토그램 영역 조절 · 채널별 RGB 보정 <span class="tag" id="ctlTag">기본값 (보정 없음)</span></h2>
 
+    <div id="autoCard">
+      <div class="auto-head">
+        <span class="auto-title">🎯 ROI 기준 자동 시프트 · 증폭</span>
+        <span class="auto-state" id="autoStateTag">대기</span>
+      </div>
+      <div class="auto-note">보고 싶은 부분을 <b>왼쪽 원본 이미지 위 드래그로 박스(ROI)</b>로 고른 뒤 버튼을 누르면, <b>그 박스 안 픽셀 분포(봉오리)가 0~255 안쪽에 여백을 두고 잘리지 않도록</b> 시프트(오프셋)·증폭(게인)을 자동 계산해 적용합니다. 기본값은 <b>봉오리 전체 보존(Min–Max) · 출력 여백 12~243 · Gain 상한 2.0×</b>이며, 기본 적용 범위대로면 <b>보정본 전체</b>가 바뀌고(ROI 박스는 원본에만 표시), 결과는 아래 <b>채널별 영역 조절 바</b>에 등가 환산되어 반영, 미세 조정으로 이어집니다. 더 강한 명암이 필요하면 입력 기준을 <b>0.5~2% 이상치 제외</b>로 바꾸고, 배지의 <b>ROI 클리핑 %</b>로 잘린 정도를 확인하세요.</div>
+      <div class="auto-opts">
+        <label class="auto-field"><span>방식</span>
+          <select id="autoMode" aria-label="자동 보정 방식">
+            <option value="common" selected>① 공통 스트레칭 — 빨강·초록·파랑에 같은 시프트·게인 (휘도 유지 · 추천)</option>
+            <option value="channel">② 채널별 스트레칭 — 빨강·초록·파랑 독립 (화이트밸런스 효과)</option>
+          </select>
+        </label>
+        <label class="auto-field"><span>입력 기준</span>
+          <select id="autoPct" aria-label="입력 범위 기준 (이상치 제외 백분위수)">
+            <option value="0" selected>봉오리 전체 보존 (Min–Max · 여백) — 기본</option>
+            <option value="0.5">0.5% 이상치 제외 (p0.5~p99.5)</option>
+            <option value="1">1% 이상치 제외 (p1~p99)</option>
+            <option value="2">2% 이상치 제외 (p2~p98)</option>
+          </select>
+        </label>
+        <label class="auto-field"><span>출력 여백</span>
+          <select id="autoOut" aria-label="목표 출력 구간 (여백)">
+            <option value="margin" selected>여백 보존 (12~243) — 기본</option>
+            <option value="full">꽉 채우기 (0~255)</option>
+            <option value="wide">중앙 정렬 · 넓은 여백 (24~231)</option>
+          </select>
+        </label>
+        <label class="auto-field"><span>Gain 상한</span>
+          <select id="autoGainCap" aria-label="최대 증폭(Gain) 상한">
+            <option value="2" selected>자동 안전 제한 2.0배 (기본)</option>
+            <option value="3">3.0배</option>
+            <option value="0">제한 없음</option>
+          </select>
+        </label>
+        <label class="auto-field"><span>적용 범위</span>
+          <select id="autoTarget" aria-label="보정 적용 범위">
+            <option value="all" selected>전체 이미지에 적용 (기본)</option>
+            <option value="roi">ROI 박스 안에만 적용</option>
+          </select>
+        </label>
+      </div>
+      <div class="auto-actions">
+        <button class="btn auto-go" id="btnAuto" type="button">⚡ ROI 기준 자동 보정</button>
+        <button class="btn" id="btnAutoUndo" type="button" disabled>↩ 자동 보정 되돌리기</button>
+      </div>
+      <div class="auto-badges" id="autoBadges"><span class="auto-empty">ROI 박스를 선택하고 [⚡ ROI 기준 자동 보정]을 누르면 계산된 Shift · Gain · 입력→출력 · ROI 클리핑이 여기에 표시됩니다.</span></div>
+      <div class="auto-foot">적용 후에도 아래 <b>영역 조절 바</b>(등가 환산된 입력 영역 [최소, 최대])로 채널별 미세 조정이 가능하며, 배지의 Shift·Gain·입력→출력·ROI 클리핑은 현재 설정을 그대로 반영해 실시간으로 바뀝니다.</div>
+    </div>
+
     <div id="formulaCard">
       <div class="f-head">적용 공식 · 입력 영역 [최소, 최대] → 출력 0~255 선형 매핑</div>
       <div class="formula-row" id="formulaRow">
@@ -409,20 +513,25 @@
         <span class="fchip fc-g">G [0, 255] · G′ = G × 1.00 + 0.0</span>
         <span class="fchip fc-b">B [0, 255] · B′ = B × 1.00 + 0.0</span>
       </div>
-      <div class="f-note"><b>new = clamp(round((old − 최소) ÷ (최대 − 최소) × 255), 0, 255)</b> — 영역을 <b>좁게</b> 잡으면 명암(대비)이 커지고, <b>0~255보다 넓게</b> 잡으면 명암이 줄어듭니다. 영역 전체를 <b>왼쪽</b>으로 옮기면 밝아지고, <b>오른쪽</b>으로 옮기면 어두워집니다.</div>
+      <div class="f-note"><b>new = clamp(round((old − 최소) ÷ (최대 − 최소) × 255), 0, 255)</b> — 영역을 <b>좁게</b> 잡으면 명암(대비)이 커지고, <b>0~255보다 넓게</b> 잡으면 명암이 줄어듭니다. 영역 전체를 <b>왼쪽</b>으로 옮기면 밝아지고, <b>오른쪽</b>으로 옮기면 어두워집니다. 자동 보정의 <b>출력 여백</b>(예: 12~243)은 같은 기울기·절편을 내는 <b>등가 입력 영역</b>으로 환산해 영역 조절 바에 반영합니다(예: 입력 [43, 192] → 출력 [12, 243] ⇔ 영역 [35, 200] → [0, 255]).</div>
     </div>
 
     <h2 style="margin-top:14px;">📊 히스토그램 + 채널별 영역 조절 바 <span class="tag" id="histRegionTag">전체 이미지</span></h2>
     <div class="hist-toolbar">
+      <div class="seg" id="scopeSeg" role="group" aria-label="히스토그램 기준 영역" title="히스토그램과 통계를 ROI 박스 안 기준으로 볼지, 전체 이미지 기준으로 볼지 선택합니다. (ROI 박스가 없으면 전체 이미지 기준)">
+        <button type="button" data-scope="roi" class="active">ROI 영역</button>
+        <button type="button" data-scope="full">전체 이미지</button>
+      </div>
       <div class="seg" id="modeSeg">
-        <button type="button" data-mode="separate" class="active">채널 분리 (B / G / R)</button>
-        <button type="button" data-mode="overlay">3채널 겹침</button>
+        <button type="button" data-mode="separate" class="active">채널 분리 (B / G / R / L)</button>
+        <button type="button" data-mode="overlay">채널 겹침 (RGB + L)</button>
       </div>
       <div class="seg" id="scaleSeg">
         <button type="button" data-scale="linear" class="active">선형(Linear)</button>
         <button type="button" data-scale="log">로그(Log)</button>
       </div>
       <label class="chk" style="font-size:12.5px;color:#cfdcf2;"><input type="checkbox" id="chkOrigHist" checked> 원본 히스토그램 겹쳐보기</label>
+      <label class="chk" style="font-size:12.5px;color:#cfdcf2;" title="ROI 박스를 선택했을 때 전체 이미지(배경 포함)의 원본 분포를 같은 픽셀 수 기준으로 환산해 옅은 점선 실루엣으로 겹쳐 보여줍니다. ROI(예: 드레스)와 배경의 스펙트럼 차이를 한눈에 비교할 수 있습니다."><input type="checkbox" id="chkFullDist" checked> 전체 이미지 분포 겹쳐보기 (점선)</label>
       <label class="chk" style="font-size:12.5px;color:#cfdcf2;" title="켜면 Y축 상한을 0·255 끝단을 뺀 1~254 내부 분포의 최댓값 기준으로 잡습니다. 상한을 넘는 0·255 클램핑은 상단까지 꽉 찬 주황 강조 기둥과 ▲ 수치 배지로 표시됩니다."><input type="checkbox" id="chkExcludeEnds" checked> 0/255 클램핑 Y축 제외</label>
       <span class="hist-note" id="histNote">0–255 밝기 · 250–255 포화/클리핑 참고</span>
     </div>
@@ -431,13 +540,15 @@
       <div id="histTooltip"></div>
     </div>
     <div class="legend-row">
-      <span><i style="background:#ff4d5e"></i>R</span>
-      <span><i style="background:#22c55e"></i>G</span>
-      <span><i style="background:#3b82f6"></i>B</span>
-      <span><span class="ln-dash"></span>점선 실루엣 = 원본 분포(보정 전)</span>
+      <span><i style="background:#ff4d5e"></i>빨강 R</span>
+      <span><i style="background:#22c55e"></i>초록 G</span>
+      <span><i style="background:#3b82f6"></i>파랑 B</span>
+      <span><i style="background:#cbd5e1"></i>휘도 L (Y′)</span>
+      <span><span class="ln-dash"></span>점선 실루엣 = 같은 영역의 원본 분포(보정 전)</span>
+      <span><span class="ln-dot"></span>옅은 점선 = 전체 이미지 원본 분포(ROI 선택 시)</span>
       <span><i style="background:rgba(239,68,68,.45)"></i>250–255 포화/클리핑 참고</span>
       <span><i style="background:linear-gradient(180deg,#ffb347,#e8590c)"></i>▲ 상단 강조 기둥 = Y축 상한 초과 클램핑(0·255)</span>
-      <span><i style="background:rgba(255,255,255,.28);border:1px solid #ffffff66"></i>반투명 밴드 = 선택한 입력 영역 [최소, 최대] (밖은 어둡게)</span>
+      <span><span class="ln-dot"></span>점선 세로선 = 입력 영역 경계 [최소, 최대] (입력 최소/최대 라벨)</span>
     </div>
     <div class="export-row">
       <button class="btn" id="btnCsv" type="button" disabled>⬇ 분석 요약 CSV 다운로드</button>
@@ -469,7 +580,7 @@
       <div class="ch-sum-list" id="channelSummary"></div>
     </div>
 
-    <div class="section-title">🧮 채널별 정량 통계 <span class="small">원본 vs 보정 후 · 분석 영역 기준</span></div>
+    <div class="section-title">🧮 채널별 정량 통계 <span class="small">원본 vs 보정 후 · 분석 영역(ROI 박스 또는 전체 이미지) 기준</span></div>
     <div class="table-scroll">
       <table class="stats" id="statsTable">
         <thead>
@@ -496,6 +607,7 @@
   <b>사용법:</b> 이미지를 불러오면 히스토그램이 자동 계산됩니다. 채널 분리 모드에서는 <b>B · G · R 각 히스토그램 바로 아래의 영역 조절 바</b>에서 <b>[최소, 최대] 입력 영역</b>을 조절합니다 — 왼쪽/오른쪽 핸들을 안쪽으로 끌면 영역이 좁아져 명암이 커지고, 바깥으로(0 왼쪽·255 오른쪽까지) 끌면 데이터보다 넓어져 명암이 줄어듭니다. <b>선택된 영역 막대 가운데를 좌우로 드래그</b>하면 폭을 유지한 채 영역이 통째로 옮겨지며, 왼쪽으로 옮기면 밝아지고 오른쪽으로 옮기면 어두워집니다. 막대 아래의 숫자 입력·−/+·◀/▶ 버튼으로 1단계씩 미세 조절할 수도 있습니다.
   히스토그램 캔버스에서 <b>좌우 드래그 = 영역 좌우 이동</b>, <b>Shift+드래그 · 마우스 휠 = 영역 폭 조절</b>로도 같은 조작이 됩니다. 3채널 겹침 모드에서는 겹침 히스토그램 아래의 <b>전체(RGB) 영역 조절 바</b>(대상: 전체(RGB) / R / G / B)를 사용하고, 우측 ‘전체(RGB) 동시 조절’에서는 모든 채널을 한 번에 좁히기/넓히기·좌우 이동할 수 있습니다. 변환식은 <b>new = clamp(round((old − 최소) ÷ (최대 − 최소) × 255), 0, 255)</b>입니다.
   이미지 위 드래그는 ROI 지정이며 더블클릭 또는 초기화 버튼으로 전체로 되돌립니다. 히스토그램에 마우스를 올리면 밝기 값별 보정 후·원본 픽셀 수와 비율이 툴팁으로 표시됩니다. 히스토그램 위 <b>0/255 클램핑 Y축 제외</b> 체크(기본 켜짐)를 끄면 Y축을 0~255 전체 최댓값 기준으로 되돌릴 수 있습니다.
+  <br><b>v2.1 봉오리 보존 자동 보정:</b> 이미지 위를 <b>드래그 = ROI 박스</b> — ROI 박스는 <b>원본(나란히 보기의 왼쪽 원본·원본만 보기)에만</b> 표시되며 오른쪽 보정본·보정본만 보기에서는 보이지 않습니다. 박스 안 픽셀만으로 히스토그램(빨강 R·초록 G·파랑 B·휘도 L)과 통계(평균·σ·최소~최대)를 즉시 다시 계산합니다. 박스를 다시 그리면 새 ROI로 갱신되고, 5px보다 작은 드래그는 무시합니다. <b>[↺ 전체 이미지로 초기화]</b>(또는 이미지 더블클릭)로 해제합니다. <b>[⚡ ROI 기준 자동 보정]</b>은 <b>봉오리 보존</b> 방식입니다 — 박스 안 분포(봉오리)의 입력 범위(기본 <b>봉오리 전체 보존 Min–Max</b>, 또는 0.5%·1%·2% 이상치 제외)를 <b>목표 출력 구간</b>(기본 <b>여백 보존 12~243</b>, 또는 0~255 꽉 채우기·24~231 넓은 여백) 안에 여백을 두고 잘리지 않게 넣도록 시프트·증폭을 계산합니다. 요청 Gain이 <b>최대 증폭 상한</b>(기본 <b>2.0배</b> 자동 안전 제한, 3.0배·제한 없음 선택)을 넘으면 상한 Gain으로 봉오리를 출력 구간 안쪽에 중앙값 기준으로 중앙 배치해 밝은 배경이 과하게 날아가거나 빗살이 심해지지 않게 합니다. 결과는 <b>영역 조절 바의 등가 입력 영역 [최소, 최대]</b>로 환산되어 반영되고, 배지에는 <b>Shift·Gain·입력 [inLo, inHi] → 출력 [outLo, outHi]·ROI 클리핑 %</b>가 실시간 표시됩니다. 기본 적용 범위는 <b>전체 이미지에 적용</b>(보정본 전체가 바뀜)이고, 공통 스트레칭과 채널별 스트레칭을 고릅니다. <b>[↩ 자동 보정 되돌리기]</b>로 원래 수동 상태로 복귀합니다. 히스토그램에는 반투명 입력 구간 상자·바깥 어둡게 대신 <b>얇은 점선 세로 경계선 2개와 입력 최소/최대 라벨</b>만 표시해 보정 후 0~255 안쪽의 봉오리 모양이 선명하게 보입니다. 히스토그램 <b>[ROI 영역 | 전체 이미지]</b> 토글로 기준을 바꿔 볼 수 있고, 체크박스로 전체 이미지 분포를 옅은 점선 실루엣으로 겹쳐 비교할 수 있습니다.
 </footer>
 
 <div id="toast"></div>
@@ -528,6 +640,11 @@
   const roiInfo = $('roiInfo'), roiStatus = $('roiStatus'), btnResetRoi = $('btnResetRoi');
   const btnSavePng = $('btnSavePng'), btnSaveJpg = $('btnSaveJpg');
   const ctlTag = $('ctlTag'), formulaRow = $('formulaRow'), chkLink = $('chkLink');
+  const btnRoiTool = $('btnRoiTool'), scopeSeg = $('scopeSeg'), chkFullDist = $('chkFullDist');
+  const roiStatChips = $('roiStatChips'), roiStatTag = $('roiStatTag');
+  const autoCard = $('autoCard'), autoStateTag = $('autoStateTag'), autoModeSel = $('autoMode'), autoPctSel = $('autoPct'), autoTargetSel = $('autoTarget');
+  const autoOutSel = $('autoOut'), autoGainCapSel = $('autoGainCap');
+  const btnAuto = $('btnAuto'), btnAutoUndo = $('btnAutoUndo'), autoBadges = $('autoBadges');
   const btnResetAll = $('btnResetAll'), channelSummary = $('channelSummary');
   const histWrap = $('histWrap'), histStack = $('histStack'), histTooltip = $('histTooltip');
   const modeSeg = $('modeSeg'), scaleSeg = $('scaleSeg'), histNote = $('histNote'), histRegionTag = $('histRegionTag'), chkOrigHist = $('chkOrigHist'), chkExcludeEnds = $('chkExcludeEnds');
@@ -543,8 +660,10 @@
   syncHeaderOffset();
 
   const CHS = ['R', 'G', 'B'];
-  const COLORS = { R:'#ff4d5e', G:'#22c55e', B:'#3b82f6' };
-  const PANEL_ORDER = ['B', 'G', 'R'];   // top → bottom
+  const COLORS = { R:'#ff4d5e', G:'#22c55e', B:'#3b82f6', L:'#cbd5e1' };
+  const CH_NAME = { R:'빨강 R', G:'초록 G', B:'파랑 B', L:'휘도 L' };
+  const PANEL_ORDER = ['B', 'G', 'R'];   // top → bottom (RGB 영역 조절 바 순서)
+  const HIST_ORDER = ['B', 'G', 'R', 'L'];   // 채널 분리 히스토그램 패널 순서 (L = 휘도)
   const TRACK_MIN = -255, TRACK_MAX = 510, TRACK_SPAN = TRACK_MAX - TRACK_MIN, MIN_RANGE = 4;
   const defaultRange = () => ({ min: 0, max: 255 });
 
@@ -569,7 +688,19 @@
     luts:null,
     stats:null,
     hoverValue:null,
-    hoverCanvas:null
+    hoverCanvas:null,
+    // --- v2 ---
+    roiMode:true,              // true: 이미지 위 드래그 = ROI 박스 선택, false: 클릭=픽셀 보기만
+    histScope:'roi',           // 'roi' | 'full' (ROI 박스가 있을 때 히스토그램·통계 기준)
+    showFullDist:true,         // ROI 선택 시 전체 이미지 원본 분포를 옅은 점선 실루엣으로 겹쳐보기
+    applyTarget:'all',         // 'all' | 'roi' (보정을 전체 이미지에 / ROI 박스 안에만)
+    autoMode:'common',         // 'common' | 'channel'
+    autoPct:0,                 // 입력 범위 기준: 0 = 봉오리 전체 보존(Min–Max) | 0.5 | 1 | 2 (이상치 제외 %)
+    autoOut:'margin',          // 목표 출력 구간(여백): 'margin'(12~243) | 'full'(0~255) | 'wide'(24~231)
+    autoGainCap:2,             // 최대 증폭(Gain) 상한: 2 | 3 | 0(제한 없음)
+    auto:null,                 // {active, mode, pct, outMode, band, gainCap, region, target, prevRanges, appliedRanges, meta}
+    fullStats:null,            // 전체 이미지 통계(캐시)
+    viewScale:1                // CSS px / 캔버스 px
   };
 
   let toastTimer = null;
@@ -588,7 +719,7 @@
   function buildChannelSummary(){
     channelSummary.innerHTML = CHS.map(ch =>
       `<div class="ch-sum" data-ch="${ch}">` +
-        `<span class="cs-name ch-${ch.toLowerCase()}">${ch} 채널</span>` +
+        `<span class="cs-name ch-${ch.toLowerCase()}">${CH_NAME[ch]} 채널</span>` +
         `<span class="cs-range num" id="csRange${ch}">[0, 255]</span>` +
         `<span class="cs-meta num" id="csMeta${ch}">폭 255 · 중심 127.5 · 등가 ×1.00 + 0.0</span>` +
         `<button class="btn tiny cs-reset" type="button" data-reset-ch="${ch}" title="${ch} 채널 영역을 [0, 255]로 초기화">↺ 초기화</button>` +
@@ -853,7 +984,8 @@
   }
 
   function buildHistStack(){
-    PANEL_ORDER.forEach(ch => {
+    HIST_ORDER.forEach(ch => {
+      const isLum = ch === 'L';
       const panel = document.createElement('div');
       panel.className = 'hist-panel';
       panel.dataset.role = 'separate';
@@ -861,9 +993,9 @@
       const cv = document.createElement('canvas');
       cv.className = 'hist-canvas';
       cv.id = 'histCanvas' + ch;
-      cv.setAttribute('aria-label', ch + ' 채널 히스토그램 (드래그: 영역 좌우 이동, Shift+드래그/휠: 폭 조절)');
+      cv.setAttribute('aria-label', isLum ? '휘도 L(Y′) 히스토그램 (읽기 전용)' : ch + ' 채널 히스토그램 (드래그: 영역 좌우 이동, Shift+드래그/휠: 폭 조절)');
       panel.appendChild(cv);
-      panel.appendChild(createRangeBar(ch));
+      if(!isLum) panel.appendChild(createRangeBar(ch));
       histStack.appendChild(panel);
       sepCanvases[ch] = cv;
       registerHistCanvas(cv, ch, HIST_SEP_H);
@@ -937,6 +1069,12 @@
     state.splitX = 0.5;
     state.range = { R: defaultRange(), G: defaultRange(), B: defaultRange() };
     state.overlayTarget = 'ALL';
+    state.histScope = 'roi';
+    state.fullStats = null;
+    state.auto = null;
+    // 적용 범위는 새 이미지에서 항상 기본값('전체 이미지에 적용')으로
+    state.applyTarget = 'all';
+    if(autoTargetSel) autoTargetSel.value = 'all';
 
     viewStage.style.display = '';
     emptyState.style.display = 'none';
@@ -1028,11 +1166,33 @@
     const lutR = state.luts.R, lutG = state.luts.G, lutB = state.luts.B;
     const src = state.origData.data, dst = state.corrData.data;
     const n = src.length;
-    for(let i = 0; i < n; i += 4){
-      dst[i]     = lutR[src[i]];
-      dst[i + 1] = lutG[src[i + 1]];
-      dst[i + 2] = lutB[src[i + 2]];
-      dst[i + 3] = src[i + 3];
+    const clipRoi = (state.applyTarget === 'roi' && state.roi) ? state.roi : null;
+    if(!clipRoi){
+      for(let i = 0; i < n; i += 4){
+        dst[i]     = lutR[src[i]];
+        dst[i + 1] = lutG[src[i + 1]];
+        dst[i + 2] = lutB[src[i + 2]];
+        dst[i + 3] = src[i + 3];
+      }
+    }else{
+      // v2: 보정을 ROI 박스 안에만 적용 (박스 밖은 원본 그대로)
+      const W = state.width, H = state.height;
+      let i = 0;
+      for(let y = 0; y < H; y++){
+        const inRow = (y >= clipRoi.y1 && y <= clipRoi.y2);
+        for(let x = 0; x < W; x++, i += 4){
+          if(inRow && x >= clipRoi.x1 && x <= clipRoi.x2){
+            dst[i]     = lutR[src[i]];
+            dst[i + 1] = lutG[src[i + 1]];
+            dst[i + 2] = lutB[src[i + 2]];
+          }else{
+            dst[i]     = src[i];
+            dst[i + 1] = src[i + 1];
+            dst[i + 2] = src[i + 2];
+          }
+          dst[i + 3] = src[i + 3];
+        }
+      }
     }
     state.corrCtx.putImageData(state.corrData, 0, 0);
   }
@@ -1076,40 +1236,105 @@
     const x1 = roi ? roi.x1 : 0, y1 = roi ? roi.y1 : 0;
     const x2 = roi ? roi.x2 : width - 1, y2 = roi ? roi.y2 : height - 1;
 
-    const hO = { R:new Uint32Array(256), G:new Uint32Array(256), B:new Uint32Array(256) };
-    const hC = { R:new Uint32Array(256), G:new Uint32Array(256), B:new Uint32Array(256) };
-    let n = 0;
+    const hO = makeHists(), hC = makeHists();
+    const n = accumulateRegion(o, x1, y1, x2, y2, hO);
+    accumulateRegion(c, x1, y1, x2, y2, hC);
+    state.stats = {
+      region: { x1, y1, x2, y2, w: x2 - x1 + 1, h: y2 - y1 + 1 },
+      n, isRoi: !!roi,
+      orig: packStats(hO, n),
+      corr: packStats(hC, n)
+    };
+  }
+
+  // ---- v2: 휘도 L(Y′) 포함 누적 + 전체 이미지 통계(ROI 선택 시 비교용) ----
+  function makeHists(){
+    return { R:new Uint32Array(256), G:new Uint32Array(256), B:new Uint32Array(256), L:new Uint32Array(256) };
+  }
+
+  function accumulateRegion(data, x1, y1, x2, y2, h){
+    const width = state.width;
     for(let y = y1; y <= y2; y++){
       let i = (y * width + x1) * 4;
       for(let x = x1; x <= x2; x++, i += 4){
-        const r = o[i], g = o[i + 1], b = o[i + 2];
-        hO.R[r]++; hO.G[g]++; hO.B[b]++;
-        hC.R[c[i]]++; hC.G[c[i + 1]]++; hC.B[c[i + 2]]++;
-        n++;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        h.R[r]++; h.G[g]++; h.B[b]++;
+        h.L[Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)]++;
       }
     }
-    const pack = h => ({ R: channelStats(h.R, n, 'R'), G: channelStats(h.G, n, 'G'), B: channelStats(h.B, n, 'B') });
-    state.stats = {
-      region: { x1, y1, x2, y2, w: x2 - x1 + 1, h: y2 - y1 + 1 },
-      n,
-      orig: pack(hO),
-      corr: pack(hC)
+    return (x2 - x1 + 1) * (y2 - y1 + 1);
+  }
+
+  function packStats(h, n){
+    return {
+      R: channelStats(h.R, n, 'R'), G: channelStats(h.G, n, 'G'), B: channelStats(h.B, n, 'B'),
+      L: channelStats(h.L, n, 'L')
     };
+  }
+
+  function computeFullStats(){
+    const width = state.width, height = state.height;
+    const o = state.origData.data, c = state.corrData.data;
+    const hO = makeHists(), hC = makeHists();
+    const n = accumulateRegion(o, 0, 0, width - 1, height - 1, hO);
+    accumulateRegion(c, 0, 0, width - 1, height - 1, hC);
+    state.fullStats = {
+      region: { x1:0, y1:0, x2:width - 1, y2:height - 1, w:width, h:height },
+      n, isRoi:false,
+      orig: packStats(hO, n),
+      corr: packStats(hC, n)
+    };
+  }
+
+  // 히스토그램·통계 표·내보내기가 공통으로 쓰는 "현재 기준" 통계
+  function activeStats(){
+    if(!state.stats) return null;
+    if(state.roi && state.histScope === 'full') return state.fullStats || state.stats;
+    return state.stats;
+  }
+
+  function refreshFullStats(){
+    if(!state.origData || !state.stats) return;
+    if(!state.roi){ state.fullStats = state.stats; return; }
+    if(state.histScope === 'full' || state.showFullDist) computeFullStats();
   }
 
   function updateRoiCards(){
     const s = state.stats;
     if(!s) return;
     const r = s.region;
+    const areaPct = s.n / (state.width * state.height) * 100;
     if(state.roi){
-      roiStatus.textContent = `ROI ${r.w}×${r.h}px`;
-      roiInfo.innerHTML = `(${r.x1}, ${r.y1}) – (${r.x2}, ${r.y2}) · <b>${r.w}×${r.h}px</b> · <b>${fmtInt(s.n)}</b> 픽셀 (전체의 ${(s.n / (state.width * state.height) * 100).toFixed(1)}%)`;
-      histRegionTag.textContent = `ROI (${r.x1},${r.y1})–(${r.x2},${r.y2}) · ${r.w}×${r.h}px`;
+      roiStatus.textContent = `ROI ${r.w}×${r.h}px · ${areaPct.toFixed(1)}%`;
+      roiInfo.innerHTML = `x <b class="num">${r.x1}</b>, y <b class="num">${r.y1}</b> · <b>${r.w} × ${r.h} px</b> · <b class="num">${fmtInt(s.n)}</b> 픽셀 · 전체 면적의 <b class="num">${areaPct.toFixed(1)}%</b>`;
+      if(state.histScope === 'full'){
+        histRegionTag.textContent = `전체 이미지 기준 · ROI 박스 ${r.w}×${r.h}px 선택됨`;
+      }else{
+        histRegionTag.textContent = `ROI 기준 (${r.x1},${r.y1})–(${r.x2},${r.y2}) · ${r.w}×${r.h}px · 전체의 ${areaPct.toFixed(1)}%`;
+      }
     }else{
       roiStatus.textContent = '전체 이미지';
-      roiInfo.innerHTML = `전체 이미지 <b>${state.width}×${state.height}px</b> · <b>${fmtInt(s.n)}</b> 픽셀 — 드래그하면 ROI 영역 분석 (보정은 이미지 전체 적용)`;
+      roiInfo.innerHTML = `전체 이미지 <b>${state.width}×${state.height}px</b> · <b class="num">${fmtInt(s.n)}</b> 픽셀 — 이미지 위를 드래그해 <b>ROI 박스</b>를 그리면 그 안 픽셀만 다시 계산합니다.`;
       histRegionTag.textContent = `전체 이미지 · ${state.width}×${state.height}px`;
     }
+    updateRoiStatChips();
+  }
+
+  // v2: 선택 영역의 빨강·초록·파랑·휘도 L 평균 · 표준편차 σ · 최소~최대 칩
+  function updateRoiStatChips(){
+    if(!roiStatChips) return;
+    if(!state.origData || !state.stats){ roiStatChips.innerHTML = ''; return; }
+    const o = state.stats.orig;
+    const cols = [['R','빨강 R'],['G','초록 G'],['B','파랑 B'],['L','휘도 L']];
+    roiStatTag.textContent = state.roi ? 'ROI 박스 통계 (원본 픽셀 기준)' : '전체 이미지 통계 (원본 픽셀 기준)';
+    roiStatChips.innerHTML = cols.map(([k, nm]) => {
+      const c = o[k];
+      return `<div class="rstat-chip rs-${k.toLowerCase()}" data-ch="${k}">` +
+        `<div class="rs-head">● ${nm}</div>` +
+        `<div class="rs-main num">평균 <b>${fmt1(c.mean)}</b> · σ <b>${fmt1(c.std)}</b></div>` +
+        `<div class="rs-sub num">최소~최대 ${c.min}~${c.max} · 중앙값 ${fmt1(c.median)}</div>` +
+      `</div>`;
+    }).join('');
   }
 
   // ---------------- formulas / controls sync ----------------
@@ -1173,8 +1398,12 @@
     buildLUT();
     applyCorrection();
     computeStats();
+    refreshFullStats();
     updateRoiCards();
     syncControls();
+    syncScopeUI();
+    updateAutoUI();
+    if(state.pixelMark) paintPixelValues(state.pixelMark.x, state.pixelMark.y);   // 보정 변경 시 픽셀 카드도 즉시 동기화
     drawView();
     drawHistogram();
     renderStats();
@@ -1185,7 +1414,11 @@
     if(!state.origData) return;
     if(!state.luts) buildLUT();
     computeStats();
+    refreshFullStats();
     updateRoiCards();
+    syncScopeUI();
+    updateAutoUI();
+    if(state.pixelMark) paintPixelValues(state.pixelMark.x, state.pixelMark.y);
     drawView();
     drawHistogram();
     renderStats();
@@ -1228,6 +1461,270 @@
   chkLink.addEventListener('change', () => { state.link = chkLink.checked; });
   chkOrigHist.addEventListener('change', () => { state.showOrigHist = chkOrigHist.checked; drawHistogram(); });
   chkExcludeEnds.addEventListener('change', () => { state.excludeClipScale = chkExcludeEnds.checked; drawHistogram(); });
+  chkFullDist.addEventListener('change', () => { state.showFullDist = chkFullDist.checked; scheduleUpdate(); });
+
+  // ---------------- v2: ROI 박스 도구 + ROI 기준 자동 시프트·증폭 ----------------
+  function syncScopeUI(){
+    const useRoi = !!state.roi && state.histScope === 'roi';
+    [...scopeSeg.children].forEach(b => b.classList.toggle('active', (b.dataset.scope === 'roi') === useRoi));
+    if(!state.roi) scopeSeg.title = 'ROI 박스가 없으면 전체 이미지 기준입니다. 이미지 위를 드래그해 ROI 박스를 그리면 ROI 기준으로 바꿔 볼 수 있습니다.';
+    else if(useRoi) scopeSeg.title = '지금은 ROI 박스 안 픽셀만으로 히스토그램·통계를 계산 중';
+    else scopeSeg.title = '지금은 전체 이미지 기준으로 히스토그램·통계를 표시 중 (ROI 박스는 그대로 유지)';
+  }
+
+  scopeSeg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    if(!state.origData) return;
+    if(!state.roi){
+      state.histScope = 'roi';
+      syncScopeUI();
+      toast('먼저 이미지 위를 드래그해 ROI 박스를 선택해 주세요. 지금은 전체 이미지 기준입니다.');
+      return;
+    }
+    state.histScope = b.dataset.scope;
+    recomputeRegion();
+  });
+
+  function shiftStr(min){
+    if(min === 0) return '0';
+    return min > 0 ? '−' + min : '+' + Math.abs(min);
+  }
+
+  function histQuantile(hist, N, pct){
+    // pct 0..100 : 0 → 관측 최소값, 100 → 관측 최대값
+    if(!N) return 0;
+    if(pct <= 0){ for(let v = 0; v < 256; v++) if(hist[v]) return v; return 0; }
+    if(pct >= 100){ for(let v = 255; v >= 0; v--) if(hist[v]) return v; return 255; }
+    const rank = Math.ceil(pct / 100 * N);
+    let c = 0;
+    for(let v = 0; v < 256; v++){ c += hist[v]; if(c >= rank) return v; }
+    return 255;
+  }
+
+  function fitRange(mn, mx){
+    mn = clamp(Math.round(mn), 0, 255);
+    mx = clamp(Math.round(mx), 0, 255);
+    const MIN_SPAN = 4;
+    if(mx - mn < MIN_SPAN){
+      const c = (mn + mx) / 2;
+      mn = clamp(Math.round(c - MIN_SPAN / 2), 0, 255 - MIN_SPAN);
+      mx = mn + MIN_SPAN;
+    }
+    return { min: mn, max: mx };
+  }
+
+  // ---- v2.1: 봉오리 보존 자동 보정 (출력 여백 · Gain 상한 · 중앙값 기준 배치) ----
+  const AUTO_BANDS = {
+    margin: { lo: 12, hi: 243, label: '여백 보존 12~243' },
+    full:   { lo: 0,  hi: 255, label: '꽉 채우기 0~255' },
+    wide:   { lo: 24, hi: 231, label: '넓은 여백 24~231' }
+  };
+  function autoBandOf(mode){ return AUTO_BANDS[mode] || AUTO_BANDS.margin; }
+  function autoBasisTxt(pct){ return (pct || 0) === 0 ? '봉오리 전체(Min–Max)' : `p${pct}~p${100 - pct}`; }
+
+  // 단일 히스토그램(채널 또는 RGB 공통)의 자동 보정 계획:
+  //   입력 [inLo, inHi](봉오리) → 출력 [outLo, outHi](여백) 안에 들어가도록 gain 계산.
+  //   요청 Gain이 상한을 넘으면 gain=상한으로 두고, 봉오리를 중앙값 기준으로 출력 구간 안쪽에 중앙 배치.
+  //   결과는 기존 영역 조절 바(range)의 등가 [rMin, rMax] 로 환산한다:
+  //     out = outLo + (in − inLo)×gain  ≡  (in − rMin) × 255 / (rMax − rMin)
+  //     → rMin = center − centerOut/gain, rMax = rMin + 255/gain
+  function planChannelAuto(hist, N, pct, band, gainCap){
+    if(!N) return null;
+    const inR = fitRange(histQuantile(hist, N, pct), histQuantile(hist, N, 100 - pct));
+    const inLo = inR.min, inHi = inR.max;
+    const outLo = band.lo, outHi = band.hi;
+    const gainReq = (outHi - outLo) / (inHi - inLo);
+    const gain = gainCap > 0 ? Math.min(gainReq, gainCap) : gainReq;
+    const capped = gain < gainReq - 1e-9;
+    const center = histQuantile(hist, N, 50);          // 입력 중앙값
+    let centerOut;
+    if(!capped){
+      centerOut = outLo + (center - inLo) * gain;       // inLo→outLo, inHi→outHi
+    }else{
+      const leftExt = (center - inLo) * gain, rightExt = (inHi - center) * gain;
+      centerOut = clamp((outLo + outHi) / 2, outLo + leftExt, outHi - rightExt);   // 봉오리가 구간 밖으로 나가지 않게
+    }
+    // 정수 range 로 환산: span(=rMax−rMin)·rMin 후보를 몇 개만 골라
+    //  (1) 봉오리 양 끝의 실제 LUT 출력이 목표 출력(centerOut 기준 선형식)과 가장 가깝고
+    //  (2) 목표 여백 밖으로 넘치지 않으며 (3) Gain 상한을 넘지 않는(상한 적용 시) 짝을 고른다.
+    const rMinBase = center - centerOut / gain;
+    const spanF = 255 / gain;
+    const loIdeal = centerOut + (inLo - center) * gain;
+    const hiIdeal = centerOut + (inHi - center) * gain;
+    const sLo = Math.max(MIN_RANGE, Math.floor(spanF) - 1), sHi = Math.ceil(spanF) + 1;
+    let best = null;
+    for(let span = sLo; span <= sHi; span++){
+      const g2 = 255 / span;
+      if(capped && g2 > gain + 1e-9) continue;          // 상한 적용 시 환산 Gain이 상한을 넘지 않도록
+      for(let dr = -1; dr <= 1; dr++){
+        const rn = Math.round(rMinBase) + dr;
+        const oLo = Math.round((inLo - rn) * g2), oHi = Math.round((inHi - rn) * g2);
+        const over = (oLo < outLo ? outLo - oLo : 0) + (oHi > outHi ? oHi - outHi : 0);   // 목표 여백 밖으로 넘침
+        const err = Math.abs(oLo - loIdeal) + Math.abs(oHi - hiIdeal) + over * 0.5;
+        const key = [Math.round(err * 100), Math.abs(g2 - gain), Math.abs(rn - rMinBase)];
+        if(!best || key[0] < best.key[0] ||
+           (key[0] === best.key[0] && (key[1] < best.key[1] - 1e-12 || (Math.abs(key[1] - best.key[1]) <= 1e-12 && key[2] < best.key[2])))){
+          best = { key, span, rn };
+        }
+      }
+    }
+    let rMin = best ? best.rn : Math.round(rMinBase);
+    let rMax = rMin + (best ? best.span : Math.max(MIN_RANGE, Math.round(spanF)));
+    if(rMax - rMin < MIN_RANGE) rMax = rMin + MIN_RANGE;
+    if(rMin < TRACK_MIN){ rMin = TRACK_MIN; if(rMax < rMin + MIN_RANGE) rMax = rMin + MIN_RANGE; }
+    if(rMax > TRACK_MAX){ rMax = TRACK_MAX; if(rMin > rMax - MIN_RANGE) rMin = rMax - MIN_RANGE; }
+    return {
+      inLo, inHi, outLo, outHi,
+      center: Math.round(center * 10) / 10,
+      centerOut: Math.round(centerOut * 10) / 10,
+      gainReq, gain, capped, gainCap,
+      range: { min: rMin, max: rMax }
+    };
+  }
+
+  function computeAutoPlan(){
+    if(!state.origData || !state.stats) return null;
+    const s = state.stats;                 // ROI가 있으면 ROI 영역, 없으면 전체 이미지
+    const band = autoBandOf(state.autoOut);
+    const pct = state.autoPct, cap = state.autoGainCap;
+    const plan = { mode: state.autoMode, pct, outMode: state.autoOut, band, gainCap: cap, channels: {}, common: null };
+    if(state.autoMode === 'common'){
+      // 빨강·초록·파랑 값을 합친 공통 분포 → 세 채널에 같은 시프트·게인
+      const pooled = new Uint32Array(256);
+      for(let v = 0; v < 256; v++) pooled[v] = s.orig.R.hist[v] + s.orig.G.hist[v] + s.orig.B.hist[v];
+      const p = planChannelAuto(pooled, s.n * 3, pct, band, cap);
+      plan.common = p;
+      CHS.forEach(ch => { plan.channels[ch] = { ...p, range: { ...p.range } }; });
+    }else{
+      CHS.forEach(ch => { plan.channels[ch] = planChannelAuto(s.orig[ch].hist, s.n, pct, band, cap); });
+    }
+    return plan;
+  }
+
+  // 하위 호환: 채널별 등가 range 객체만 반환
+  function computeAutoRanges(){
+    const plan = computeAutoPlan();
+    if(!plan) return null;
+    const out = {};
+    CHS.forEach(ch => { out[ch] = { ...plan.channels[ch].range }; });
+    return out;
+  }
+
+  // ROI(또는 분석 영역)의 보정 후 0/255 클리핑 비율(%) — 통계의 corr 히스토그램에서 계산
+  function clipOfChannel(ch){
+    const c = state.stats.corr[ch];
+    return { c0: c.clip0, c255: c.clip255, total: c.clip0 + c.clip255 };
+  }
+  function clipOfPooled(){
+    let c0 = 0, c255 = 0;
+    CHS.forEach(ch => { c0 += state.stats.corr[ch].clip0; c255 += state.stats.corr[ch].clip255; });
+    return { c0: c0 / 3, c255: c255 / 3, total: (c0 + c255) / 3 };
+  }
+  function clipSpan(ci){
+    const warn = ci.total >= 0.005;
+    return `<span class="ab-clip${warn ? ' warn' : ''}" data-clip="${ci.total.toFixed(2)}">ROI 클리핑 ${ci.total.toFixed(2)}%` +
+      (warn ? ` <span class="ab-clip-detail">(0 ${ci.c0.toFixed(2)}% · 255 ${ci.c255.toFixed(2)}%)</span>` : '') + `</span>`;
+  }
+  function autoBadgeHtml(name, chTag, chForLut, r, meta, ci){
+    const cls = chTag === 'ALL' ? '' : ('ab-' + chTag.toLowerCase());
+    const gain = 255 / (r.max - r.min);
+    const lut = state.luts[chForLut];
+    const outNowLo = lut[meta.inLo], outNowHi = lut[meta.inHi];
+    const capTxt = meta.capped
+      ? `<span class="ab-cap" title="요청 Gain ×${meta.gainReq.toFixed(2)} → 상한 ×${meta.gain.toFixed(2)} 적용 · 봉오리는 출력 구간 안쪽에 중앙값 기준 중앙 배치">Gain 상한 ${meta.gainCap > 0 ? meta.gainCap.toFixed(1) + '배' : '없음'} 적용 · 중앙 배치</span>`
+      : '';
+    return `<span class="auto-badge ${cls}" data-ch="${chTag}">` +
+      `<span class="ab-name">${name}</span>` +
+      `<span class="ab-val">Shift ${shiftStr(r.min)} · Gain ×${gain.toFixed(2)}</span>` +
+      `<span class="ab-sub">입력 [${meta.inLo}, ${meta.inHi}] → 출력 [${outNowLo}, ${outNowHi}]</span>` +
+      clipSpan(ci) + capTxt + `</span>`;
+  }
+
+  function updateAutoUI(){
+    const active = !!(state.auto && state.auto.active);
+    autoCard.classList.toggle('applied', active);
+    btnAutoUndo.disabled = !active;
+    if(!active){
+      autoStateTag.textContent = '대기';
+      autoStateTag.className = 'auto-state';
+      autoBadges.innerHTML = '<span class="auto-empty">ROI 박스를 선택하고 [⚡ ROI 기준 자동 보정]을 누르면 계산된 Shift · Gain · 입력→출력 · ROI 클리핑이 여기에 표시됩니다.</span>';
+      return;
+    }
+    const a = state.auto;
+    const adjusted = CHS.some(ch => state.range[ch].min !== a.appliedRanges[ch].min || state.range[ch].max !== a.appliedRanges[ch].max);
+    const modeTxt = a.mode === 'common' ? '공통 스트레칭' : '채널별 스트레칭';
+    const band = a.band || autoBandOf(a.outMode);
+    const cappedAny = CHS.some(ch => a.meta.channels[ch].capped);
+    autoStateTag.textContent = (adjusted ? '적용 완료 · 수동 미세조정' : '적용 완료') + ` · ${modeTxt} · ${autoBasisTxt(a.pct)} · ${band.label}` +
+      (cappedAny ? ` · Gain 상한 ${a.gainCap > 0 ? a.gainCap.toFixed(1) + '배' : '없음'}` : '') +
+      ` · ${a.region} 기준 · ${a.target === 'roi' ? 'ROI에만 적용' : '전체 이미지 적용'}`;
+    autoStateTag.className = 'auto-state ' + (adjusted ? 'adjusted' : 'on');
+
+    const chips = [];
+    const sameAll = CHS.every(ch => state.range[ch].min === state.range.R.min && state.range[ch].max === state.range.R.max);
+    if(a.mode === 'common' && sameAll){
+      chips.push(autoBadgeHtml('빨강·초록·파랑 공통', 'ALL', 'R', state.range.R, a.meta.common, clipOfPooled()));
+    }else{
+      CHS.forEach(ch => {
+        chips.push(autoBadgeHtml(CH_NAME[ch], ch, ch, state.range[ch], a.meta.channels[ch], clipOfChannel(ch)));
+      });
+    }
+    autoBadges.innerHTML = chips.join('');
+  }
+
+  btnAuto.addEventListener('click', () => {
+    if(!state.origData){ toast('먼저 이미지를 불러와 주세요.'); return; }
+    const plan = computeAutoPlan();
+    if(!plan) return;
+    const prev = {};
+    if(state.auto && state.auto.active){
+      CHS.forEach(ch => { prev[ch] = { ...state.auto.prevRanges[ch] }; });
+    }else{
+      CHS.forEach(ch => { prev[ch] = { ...state.range[ch] }; });
+    }
+    const ranges = {};
+    CHS.forEach(ch => { ranges[ch] = { ...plan.channels[ch].range }; state.range[ch] = { ...ranges[ch] }; });
+    state.auto = {
+      active: true,
+      mode: plan.mode,
+      pct: plan.pct,
+      outMode: plan.outMode,
+      band: plan.band,
+      gainCap: plan.gainCap,
+      region: state.roi ? 'ROI' : '전체 이미지',
+      target: state.applyTarget,
+      prevRanges: prev,
+      appliedRanges: Object.fromEntries(CHS.map(ch => [ch, { ...ranges[ch] }])),
+      meta: plan
+    };
+    scheduleUpdate();
+    const cappedAny = CHS.some(ch => plan.channels[ch].capped);
+    if(!state.roi) toast('ROI 박스가 없어 전체 이미지 분포 기준으로 계산했습니다. 이미지 위를 드래그하면 ROI 기준으로 다시 계산할 수 있습니다.');
+    else toast(`${state.roi ? 'ROI' : '전체'} 기준 자동 보정 — ${plan.mode === 'common' ? '공통' : '채널별'} 스트레칭 · ${autoBasisTxt(plan.pct)} · 출력 여백 ${plan.band.lo}~${plan.band.hi}` +
+      (cappedAny ? ` · Gain 상한 ${plan.gainCap > 0 ? plan.gainCap.toFixed(1) + '배' : ''} 적용(봉오리 중앙 배치)` : ''));
+  });
+
+  btnAutoUndo.addEventListener('click', () => {
+    if(!state.auto || !state.auto.active) return;
+    const prev = state.auto.prevRanges;
+    CHS.forEach(ch => { state.range[ch] = { ...prev[ch] }; });
+    state.auto = null;
+    scheduleUpdate();
+    toast('자동 보정을 되돌렸습니다 — 적용 전 수동 상태로 복귀');
+  });
+
+  autoModeSel.addEventListener('change', () => { state.autoMode = autoModeSel.value; });
+  autoPctSel.addEventListener('change', () => { state.autoPct = parseFloat(autoPctSel.value) || 0; });
+  autoOutSel.addEventListener('change', () => { state.autoOut = autoOutSel.value; });
+  autoGainCapSel.addEventListener('change', () => {
+    const v = parseFloat(autoGainCapSel.value);
+    state.autoGainCap = isFinite(v) ? v : 2;
+  });
+  autoTargetSel.addEventListener('change', () => {
+    state.applyTarget = autoTargetSel.value;
+    if(state.auto && state.auto.active) state.auto.target = state.applyTarget;
+    scheduleUpdate();
+  });
 
   // ---------------- view drawing / pointer ----------------
   let dragState = null;   // {type:'roi'|'split', ...}
@@ -1296,6 +1793,7 @@
     const cw = viewCanvas.width, chh = viewCanvas.height;
     if(!cw || !chh) return;
     const s = Math.min(availW / cw, availH / chh, 1.5);
+    state.viewScale = s;
     viewCanvas.style.width = Math.max(1, Math.round(cw * s)) + 'px';
     viewCanvas.style.height = Math.max(1, Math.round(chh * s)) + 'px';
   }
@@ -1318,21 +1816,59 @@
   }
 
   function drawRoiOn(ctx, ox, oy, rect, w, h){
+    const k = 1 / (state.viewScale || 1);   // 캔버스 px / CSS px — 화면 크기가 달라도 테두리·라벨 두께 일정
     ctx.save();
     ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
-    const x1 = Math.min(rect.x1, rect.x2) + ox, x2 = Math.max(rect.x1, rect.x2) + ox;
-    const y1 = Math.min(rect.y1, rect.y2) + oy, y2 = Math.max(rect.y1, rect.y2) + oy;
+    const x1 = Math.min(rect.x1, rect.x2) + ox, x2 = Math.max(rect.x1, rect.x2) + ox + 1;
+    const y1 = Math.min(rect.y1, rect.y2) + oy, y2 = Math.max(rect.y1, rect.y2) + oy + 1;
+    // 박스 바깥은 어둡게
     ctx.fillStyle = 'rgba(5,10,20,0.58)';
     if(y1 > oy) ctx.fillRect(ox, oy, w, y1 - oy);
-    if(y2 < oy + h - 1) ctx.fillRect(ox, y2 + 1, w, oy + h - (y2 + 1));
-    if(x1 > ox) ctx.fillRect(ox, y1, x1 - ox, y2 - y1 + 1);
-    if(x2 < ox + w - 1) ctx.fillRect(x2 + 1, y1, ox + w - (x2 + 1), y2 - y1 + 1);
-    const lw = Math.max(1.5, Math.round(Math.min(w, h) / 300));
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = lw;
-    ctx.setLineDash([lw * 4, lw * 3]);
-    ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1, y2 - y1);
+    if(y2 < oy + h) ctx.fillRect(ox, y2, w, oy + h - y2);
+    if(x1 > ox) ctx.fillRect(ox, y1, x1 - ox, y2 - y1);
+    if(x2 < ox + w) ctx.fillRect(x2, y1, ox + w - x2, y2 - y1);
+    // 네온 점선 테두리 (검정 바탕 + 밝은 민트 점선 → 밝은 배경 위에서도 또렷)
+    const lw = Math.max(2, 2 * k);
     ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.80)';
+    ctx.lineWidth = lw + 2.4 * k;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.strokeStyle = '#22f5d0';
+    ctx.lineWidth = lw;
+    ctx.setLineDash([8 * k, 5 * k]);
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.setLineDash([]);
+    // 모서리 핸들
+    const hs = 5 * k;
+    ctx.fillStyle = '#22f5d0'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 1.6 * k;
+    [[x1, y1], [x2, y1], [x1, y2], [x2, y2]].forEach(([cx, cy]) => {
+      ctx.fillRect(cx - hs, cy - hs, hs * 2, hs * 2);
+      ctx.strokeRect(cx - hs, cy - hs, hs * 2, hs * 2);
+    });
+    // 라벨: x, y · w × h px · 전체 대비 %
+    const rw = Math.max(1, Math.round(Math.abs(rect.x2 - rect.x1) + 1));
+    const rh = Math.max(1, Math.round(Math.abs(rect.y2 - rect.y1) + 1));
+    const rxp = Math.min(rect.x1, rect.x2), ryp = Math.min(rect.y1, rect.y2);
+    const areaPct = (rw * rh) / (state.width * state.height) * 100;
+    let label = `ROI  x ${rxp}, y ${ryp} · ${rw} × ${rh} px · ${areaPct.toFixed(1)}%`;
+    const fs = 12 * k;
+    ctx.font = `800 ${fs}px "Malgun Gothic", system-ui, sans-serif`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const padX = 7 * k, bh = 21 * k;
+    // 좌우 분할·모바일처럼 패널이 좁으면 라벨을 짧게 줄여 잘리지 않게 한다
+    if(ctx.measureText(label).width + padX * 2 > w){
+      label = `ROI ${rw} × ${rh} px · ${areaPct.toFixed(1)}%`;
+      if(ctx.measureText(label).width + padX * 2 > w) label = `ROI ${rw}×${rh}`;
+    }
+    const tw = ctx.measureText(label).width;
+    let bx = x1, by = y1 - bh - 4 * k;
+    if(by < oy + 34 * k) by = y1 + 4 * k;   // 위 공간이 없거나(상단 배지와 겹칠 때) 박스 안쪽 위에 표시
+    if(bx + tw + padX * 2 > ox + w) bx = Math.max(ox, ox + w - (tw + padX * 2));
+    roundRect(ctx, bx, by, tw + padX * 2, bh, 5 * k);
+    ctx.fillStyle = 'rgba(4,20,24,0.90)'; ctx.fill();
+    ctx.strokeStyle = '#22f5d0'; ctx.lineWidth = 1.3 * k; ctx.stroke();
+    ctx.fillStyle = '#9ffcf0';
+    ctx.fillText(label, bx + padX, by + bh / 2 + 0.5 * k);
     ctx.restore();
   }
 
@@ -1348,22 +1884,61 @@
     ctx.restore();
   }
 
+  // ROI 박스를 그릴 수 있는 패널(원본 쪽)인지 — 나란히 보기의 오른쪽 '보정 후'에는 절대 그리지 않는다
+  function isRoiPanel(off){
+    const vm = state.viewMode;
+    if(vm === 'corrected') return false;          // 보정본만 보기: 박스 없음
+    if(vm === 'side') return off === 0;            // 나란히 보기: 왼쪽 원본에만
+    return off === 0;                              // 원본만 / 분할 비교(왼쪽 원본 부분)
+  }
+
+  // 지금 커서 위치에서 ROI 박스를 드래그해 선택할 수 있는지 (원본에서만 선택 가능)
+  function canSelectRoiAt(p){
+    if(!state.roiMode) return false;
+    if(state.viewMode === 'corrected') return false;
+    if(state.viewMode === 'side' && p.panelOffset !== 0) return false;
+    if(state.viewMode === 'split' && p.bx >= Math.round(clamp(state.splitX, 0, 1) * state.width)) return false;
+    return true;
+  }
+
+  function applyCursor(p){
+    if(state.viewMode === 'split'){
+      const sx = state.splitX * state.width;
+      viewCanvas.style.cursor = Math.abs(p.bx - sx) <= 14 * p.scale ? 'ew-resize' : (canSelectRoiAt(p) ? 'crosshair' : 'default');
+    }else{
+      viewCanvas.style.cursor = canSelectRoiAt(p) ? 'crosshair' : 'default';
+    }
+  }
+
   function drawOverlays(ctx){
     const w = state.width, h = state.height, gap = state.viewGap;
-    const offsets = state.viewMode === 'side' ? [0, w + gap] : [0];
+    const vm = state.viewMode;
     const dragging = dragState && dragState.type === 'roi';
-    offsets.forEach(off => {
-      let rect = state.roi;
-      if(dragging && dragState.moved){
-        const pr = {
-          x1: Math.min(dragState.start.x, dragState.cur.x), y1: Math.min(dragState.start.y, dragState.cur.y),
-          x2: Math.max(dragState.start.x, dragState.cur.x), y2: Math.max(dragState.start.y, dragState.cur.y)
-        };
-        rect = (dragState.panelOffset === off) ? pr : state.roi;
+    // 1) ROI 박스(어둡게 + 민트 점선 + 핸들 + 라벨): 원본 패널에만
+    let rect = state.roi;
+    if(dragging && dragState.moved){
+      rect = {
+        x1: Math.min(dragState.start.x, dragState.cur.x), y1: Math.min(dragState.start.y, dragState.cur.y),
+        x2: Math.max(dragState.start.x, dragState.cur.x), y2: Math.max(dragState.start.y, dragState.cur.y)
+      };
+    }
+    if(rect){
+      if(vm === 'split'){
+        // 분할 비교: 왼쪽 '원본' 부분 안에만 보이도록 잘라 그린다
+        const sx = Math.round(clamp(state.splitX, 0, 1) * w);
+        if(sx > 0){
+          ctx.save();
+          ctx.beginPath(); ctx.rect(0, 0, sx, h); ctx.clip();
+          drawRoiOn(ctx, 0, 0, rect, w, h);
+          ctx.restore();
+        }
+      }else if(isRoiPanel(0)){
+        drawRoiOn(ctx, 0, 0, rect, w, h);
       }
-      if(rect) drawRoiOn(ctx, off, 0, rect, w, h);
-      if(state.pixelMark) drawPixelMarkOn(ctx, off, 0, state.pixelMark, w, h);
-    });
+    }
+    // 2) 픽셀 마커(흰 원)는 보이는 모든 패널에
+    const offsets = vm === 'side' ? [0, w + gap] : [0];
+    if(state.pixelMark) offsets.forEach(off => drawPixelMarkOn(ctx, off, 0, state.pixelMark, w, h));
   }
 
   function eventToPixel(e){
@@ -1400,7 +1975,19 @@
         return;
       }
     }
-    dragState = { type:'roi', start:{ x:p.x, y:p.y }, cur:{ x:p.x, y:p.y }, moved:false, pointerId:e.pointerId, panelOffset:p.panelOffset };
+    if(!state.roiMode){
+      // ROI 박스 도구가 꺼져 있으면: 클릭 픽셀 확인만
+      showPixel(p.x, p.y, true);
+      return;
+    }
+    if(!canSelectRoiAt(p)){
+      // 보정본(나란히 보기의 오른쪽·보정본만 보기)에서는 ROI 박스를 선택하지 않는다
+      showPixel(p.x, p.y, true);
+      toast('ROI 박스는 원본 이미지에서 드래그해 선택하세요 — 보정본에는 박스를 표시하지 않습니다.');
+      return;
+    }
+    dragState = { type:'roi', start:{ x:p.x, y:p.y }, cur:{ x:p.x, y:p.y }, moved:false, pointerId:e.pointerId, panelOffset:p.panelOffset,
+                  startClient:{ x:e.clientX, y:e.clientY }, curClient:{ x:e.clientX, y:e.clientY } };
     try{ viewCanvas.setPointerCapture(e.pointerId); }catch(_){}
     showPixel(p.x, p.y, true);
   });
@@ -1416,6 +2003,7 @@
     }
     if(dragState && dragState.type === 'roi'){
       dragState.cur = { x:p.x, y:p.y };
+      dragState.curClient = { x:e.clientX, y:e.clientY };
       const dx = Math.abs(p.x - dragState.start.x), dy = Math.abs(p.y - dragState.start.y);
       if(dx >= 2 || dy >= 2) dragState.moved = true;
       if(dragState.moved){
@@ -1425,12 +2013,7 @@
       showPixel(p.x, p.y, false);
       return;
     }
-    if(state.viewMode === 'split'){
-      const sx = state.splitX * state.width;
-      viewCanvas.style.cursor = Math.abs(p.bx - sx) <= 14 * p.scale ? 'ew-resize' : 'crosshair';
-    }else{
-      viewCanvas.style.cursor = 'crosshair';
-    }
+    applyCursor(p);
     showPixel(p.x, p.y, false);
   });
 
@@ -1441,9 +2024,16 @@
     if(d.type === 'roi' && d.moved){
       const x1 = Math.min(d.start.x, d.cur.x), x2 = Math.max(d.start.x, d.cur.x);
       const y1 = Math.min(d.start.y, d.cur.y), y2 = Math.max(d.start.y, d.cur.y);
-      if((x2 - x1 + 1) >= 3 && (y2 - y1 + 1) >= 3){
+      const wPx = x2 - x1 + 1, hPx = y2 - y1 + 1;
+      const wCss = Math.abs((d.curClient ? d.curClient.x : 0) - (d.startClient ? d.startClient.x : 0));
+      const hCss = Math.abs((d.curClient ? d.curClient.y : 0) - (d.startClient ? d.startClient.y : 0));
+      if(wCss < 5 || hCss < 5 || wPx < 5 || hPx < 5){
+        toast('선택 영역이 5px보다 작아 무시했습니다. (짧은 클릭은 픽셀 값 확인으로 처리됩니다)');
+      }else{
         state.roi = { x1, y1, x2, y2 };
+        state.histScope = 'roi';
         recomputeRegion();
+        toast(`ROI 박스 ${wPx}×${hPx}px 선택 (전체의 ${(wPx * hPx / (state.width * state.height) * 100).toFixed(1)}%) — 이 영역만으로 히스토그램·통계를 다시 계산했습니다`);
       }
     }
     drawView();
@@ -1455,17 +2045,36 @@
 
   function updateRoiLivePreview(a, b){
     const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+    const w = x2 - x1 + 1, h = y2 - y1 + 1;
+    const pct = w * h / (state.width * state.height) * 100;
     roiStatus.textContent = 'ROI 지정 중…';
-    roiInfo.textContent = `(${x1}, ${y1}) – (${x2}, ${y2}) · ${x2 - x1 + 1}×${y2 - y1 + 1}px · 놓으면 분석`;
+    roiInfo.innerHTML = `x <b class="num">${x1}</b>, y <b class="num">${y1}</b> · <b>${w} × ${h} px</b> · 전체의 <b class="num">${pct.toFixed(1)}%</b> — 놓으면 이 영역 기준으로 분석합니다`;
   }
 
   function resetRoi(){
     if(!state.origData) return;
     state.roi = null;
+    state.histScope = 'roi';
     recomputeRegion();
     drawView();
   }
   btnResetRoi.addEventListener('click', resetRoi);
+
+  // v2: [ROI 박스 선택] 도구 켜기/끄기
+  function syncRoiToolUI(){
+    btnRoiTool.classList.toggle('active', state.roiMode);
+    btnRoiTool.setAttribute('aria-pressed', String(state.roiMode));
+    const st = btnRoiTool.querySelector('.rt-state');
+    if(st) st.textContent = state.roiMode ? '켜짐' : '꺼짐';
+    viewCanvas.style.cursor = (state.roiMode && state.viewMode !== 'corrected') ? 'crosshair' : 'default';
+  }
+  btnRoiTool.addEventListener('click', () => {
+    state.roiMode = !state.roiMode;
+    syncRoiToolUI();
+    if(state.roiMode) toast('ROI 박스 도구 켜짐 — 이미지 위를 드래그해 박스를 그리세요');
+    else toast('ROI 박스 도구 꺼짐 — 클릭으로 픽셀 값만 확인합니다 (기존 ROI 박스는 유지)');
+  });
+  syncRoiToolUI();
 
   // ---------------- pixel info ----------------
   function hexOf(r, g, b){
@@ -1503,8 +2112,7 @@
       `<span><span class="k">Y′</span><span class="v num">${lum.toFixed(1)}</span></span>`;
   }
 
-  function showPixel(x, y, clicked){
-    if(!state.origData) return;
+  function paintPixelValues(x, y){
     const i = (y * state.width + x) * 4;
     const o = state.origData.data, c = state.corrData.data;
     const or = o[i], og = o[i + 1], ob = o[i + 2];
@@ -1518,6 +2126,11 @@
       pxVals(or, og, ob, hO, lumOf(or, og, ob));
     pxCorr.innerHTML = pxVals(cr, cg, cb, hC, lumOf(cr, cg, cb));
     pxDelta.textContent = `Δ R ${sgn(cr - or)} · G ${sgn(cg - og)} · B ${sgn(cb - ob)}`;
+  }
+
+  function showPixel(x, y, clicked){
+    if(!state.origData) return;
+    paintPixelValues(x, y);
     pixelHint.textContent = clicked ? `클릭한 픽셀 (${x}, ${y})` : `마우스 위치 (${x}, ${y})`;
     state.pixelMark = { x, y };
     if(!dragState) drawView();
@@ -1544,6 +2157,7 @@
     [...viewSeg.children].forEach(x => x.classList.toggle('active', x === b));
     updateBadges();
     updateTags();
+    viewCanvas.style.cursor = (state.roiMode && state.viewMode !== 'corrected') ? 'crosshair' : 'default';
     drawView();
   });
 
@@ -1639,7 +2253,7 @@
 
   function drawHistogram(){
     if(state.mode === 'separate'){
-      PANEL_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
+      HIST_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
     }else{
       drawHistPanel(overlayCanvas, null, HIST_OVL_H);
     }
@@ -1648,7 +2262,7 @@
 
   function drawOrigSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal){
     if(!state.showOrigHist) return;
-    const orig = state.stats.orig[chKey].hist;
+    const orig = activeStats().orig[chKey].hist;
     ctx.beginPath();
     ctx.moveTo(xOf(0), yBot);
     for(let v = 0; v < 256; v++){
@@ -1669,7 +2283,35 @@
     ctx.globalAlpha = 1;
   }
 
+  // v2: ROI 선택 시 전체 이미지(배경 포함)의 원본 분포를 같은 픽셀 수 기준으로 환산한 옅은 점선 실루엣
+  function drawFullDistSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal, plotL, plotR){
+    if(!state.showFullDist || !state.roi || state.histScope === 'full' || !state.fullStats) return;
+    const sc = state.stats.n / state.fullStats.n;
+    if(!(sc > 0)) return;
+    const h = state.fullStats.orig[chKey].hist;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(plotL, yTop, plotR - plotL, yBot - yTop); ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(xOf(0), yBot);
+    for(let v = 0; v < 256; v++){
+      const y = valueToY(h[v] * sc, maxVal, yTop, yBot);
+      ctx.lineTo(xOf(v), y);
+      ctx.lineTo(xOf(v + 1), y);
+    }
+    ctx.lineTo(xOf(256), yBot);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(148,163,184,0.10)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(203,213,225,0.80)';
+    ctx.setLineDash([2, 4]);
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawHistPanel(cv, chKey, cssH){
+    const AS = activeStats();
+    const isLum = chKey === 'L';
     const panelEl = cv.parentElement;
     const cssW = Math.max(220, Math.round((panelEl ? panelEl.clientWidth : 700) - 16));
     const ctx = setHistCanvasSize(cv, cssW, cssH);
@@ -1685,7 +2327,7 @@
     cv._geom = geom;
     const xOf = v => padL + (v / 256) * plotW;
 
-    if(!state.stats){
+    if(!AS){
       ctx.fillStyle = '#6f84a6';
       ctx.font = '14px "Malgun Gothic", system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1697,7 +2339,7 @@
     const isLog = state.scale === 'log';
     geom.boundaries = [];
     chs.forEach(k => {
-      const rr = state.range[k];
+      const rr = state.range[k]; if(!rr) return;
       if(rr.min > 0 && rr.min < 255) geom.boundaries.push(xOf(rr.min));
       if(rr.max > 0 && rr.max < 255) geom.boundaries.push(xOf(rr.max));
     });
@@ -1708,7 +2350,7 @@
     // 토글을 끄면 기존처럼 0~255 전체 최댓값을 쓴다.
     let innerMax = 0, fullMax = 0;
     chs.forEach(k => {
-      const hc = state.stats.corr[k].hist, ho = state.stats.orig[k].hist;
+      const hc = AS.corr[k].hist, ho = AS.orig[k].hist;
       for(let v = 0; v < 256; v++){
         const m = hc[v] > ho[v] ? hc[v] : ho[v];
         if(m > fullMax) fullMax = m;
@@ -1725,7 +2367,7 @@
     [0, 255].forEach(v => {
       const list = [];
       chs.forEach(k => {
-        const c = state.stats.corr[k].hist[v];
+        const c = AS.corr[k].hist[v];
         if(c > maxVal) list.push({ k, c });
       });
       if(list.length) overflowAt[v] = list;
@@ -1753,7 +2395,9 @@
     ctx.font = '600 11.5px "Malgun Gothic", system-ui, sans-serif';
     ctx.fillStyle = '#7d92b2';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if(hintAvail > 80){
+    if(hintAvail > 80 && isLum){
+      ctx.fillText('휘도 L (Y′ = 0.2126R + 0.7152G + 0.0722B) 히스토그램 · 읽기 전용', padL + badgePadL + (plotW - badgePadL - badgePadR) / 2, 12);
+    }else if(hintAvail > 80){
       let hintTxt = chKey
         ? '드래그 = 영역 좌우 이동(밝기) · Shift+드래그 / 휠 = 폭 조절(명암) · 아래 조절 바: 핸들=최소/최대, 가운데=이동'
         : '드래그 = 선택 채널 영역 좌우 이동 · Shift+드래그 / 휠 = 폭 조절 · 아래 전체(RGB) 바에서 대상 채널 선택';
@@ -1825,26 +2469,12 @@
 
     const allEq = CHS.every(k => state.range[k].min === state.range.R.min && state.range[k].max === state.range.R.max);
 
-    // ---- selected input-range band (behind bars) ----
-    if(chKey){
-      const r = state.range[chKey];
-      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
-      if(b > a){
-        ctx.fillStyle = COLORS[chKey] + '1f';
-        ctx.fillRect(xOf(a), yTop, xOf(b) - xOf(a), yBot - yTop);
-      }
-    }else if(allEq){
-      const r = state.range.R;
-      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
-      if(b > a){
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.fillRect(xOf(a), yTop, xOf(b) - xOf(a), yBot - yTop);
-      }
-    }
+    // (v2.1) 반투명 입력 구간 상자·바깥 어둡게는 제거 — 보정 후 봉오리 모양(0~255 안쪽)을 그대로 보여주고,
+    //        입력 영역 경계는 아래에서 얇은 점선 세로선 + 작은 라벨로만 가볍게 표시한다.
 
     // ---- bars ----
     if(chKey){
-      const hc = state.stats.corr[chKey].hist;
+      const hc = AS.corr[chKey].hist;
       ctx.fillStyle = COLORS[chKey];
       ctx.globalAlpha = 0.9;
       for(let v = 0; v < 256; v++){
@@ -1855,9 +2485,10 @@
       }
       ctx.globalAlpha = 1;
       drawOrigSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal);
+      drawFullDistSilhouette(ctx, chKey, xOf, valueToY, yTop, yBot, maxVal, padL, padL + plotW);
     }else{
-      CHS.forEach(k => {
-        const hc = state.stats.corr[k].hist;
+      ['R', 'G', 'B', 'L'].forEach(k => {
+        const hc = AS.corr[k].hist;
         ctx.beginPath();
         ctx.moveTo(xOf(0), yBot);
         for(let v = 0; v < 256; v++){
@@ -1867,35 +2498,76 @@
         }
         ctx.lineTo(xOf(256), yBot);
         ctx.closePath();
-        ctx.fillStyle = COLORS[k] + '55';
+        const isL = k === 'L';
+        ctx.fillStyle = isL ? 'rgba(203,213,225,0.10)' : COLORS[k] + '55';
         ctx.fill();
         ctx.strokeStyle = COLORS[k];
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = isL ? 1.2 : 1.6;
+        ctx.setLineDash(isL ? [5, 4] : []);
         ctx.stroke();
+        ctx.setLineDash([]);
         drawOrigSilhouette(ctx, k, xOf, valueToY, yTop, yBot, maxVal);
+        drawFullDistSilhouette(ctx, k, xOf, valueToY, yTop, yBot, maxVal, padL, padL + plotW);
       });
     }
 
-    // ---- dim outside the chosen range + boundary lines ----
-    chs.forEach(k => {
-      const r = state.range[k];
-      const a = clamp(r.min, 0, 255), b = clamp(r.max, 0, 255);
-      ctx.fillStyle = 'rgba(7,12,22,0.60)';
-      if(a > 0) ctx.fillRect(xOf(0), yTop, xOf(a) - xOf(0), yBot - yTop);
-      if(b < 255) ctx.fillRect(xOf(b), yTop, xOf(256) - xOf(b), yBot - yTop);
-      if(!(k !== chKey && allEq && chKey === null)){
-        ctx.strokeStyle = COLORS[k];
-        ctx.lineWidth = 2;
-        if(r.min > 0 && r.min < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.min), yTop); ctx.lineTo(xOf(r.min), yBot); ctx.stroke(); }
-        if(r.max > 0 && r.max < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.max), yTop); ctx.lineTo(xOf(r.max), yBot); ctx.stroke(); }
+    // ---- 입력 영역 경계(v2.1): 얇은 점선 세로선 2개 + 작은 '입력 최소/최대' 라벨 (채움·어둡게 없음) ----
+    const drawEdgeLine = (v, color) => {
+      const x = Math.round(xOf(v)) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+      ctx.restore();
+    };
+    const drawEdgeLabel = (v, side, label, color, yShift) => {
+      const x = Math.round(xOf(v)) + 0.5;
+      ctx.save();
+      ctx.font = '700 10px ui-monospace, Consolas, monospace';
+      const tw = Math.ceil(ctx.measureText(label).width);
+      const bw = tw + 10, bh = 16;
+      let bx = side === 'min' ? x + 4 : x - 4 - bw;
+      bx = clamp(bx, padL + 2, padL + plotW - bw - 2);
+      const by = yBot - bh - 5 - (yShift || 0);
+      roundRect(ctx, bx, by, bw, bh, 4);
+      ctx.fillStyle = 'rgba(9,15,28,0.90)'; ctx.fill();
+      ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#e6edf7'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx + 5, by + bh / 2 + 0.5);
+      ctx.restore();
+      return bx + bw;
+    };
+    const drawEdgePair = (r, color, shiftL, shiftR) => {
+      const showMin = r.min > 0 && r.min < 255, showMax = r.max > 0 && r.max < 255;
+      if(showMin) drawEdgeLine(r.min, color);
+      if(showMax) drawEdgeLine(r.max, color);
+      let minRight = -1;
+      if(showMin) minRight = drawEdgeLabel(r.min, 'min', `입력 최소 ${r.min}`, color, shiftL);
+      if(showMax){
+        const xMax = Math.round(xOf(r.max)) + 0.5;
+        ctx.save(); ctx.font = '700 10px ui-monospace, Consolas, monospace';
+        const bwMax = Math.ceil(ctx.measureText(`입력 최대 ${r.max}`).width) + 10; ctx.restore();
+        const bxMax = clamp(xMax - 4 - bwMax, padL + 2, padL + plotW - bwMax - 2);
+        const lift = (minRight >= 0 && bxMax < minRight + 4 && shiftR === shiftL) ? 19 : 0;   // 두 라벨이 겹치면 최대 라벨을 한 줄 위로
+        drawEdgeLabel(r.max, 'max', `입력 최대 ${r.max}`, color, shiftR + lift);
       }
-    });
-    if(!chKey && allEq){
-      const r = state.range.R;
-      ctx.strokeStyle = '#e6edf7';
-      ctx.lineWidth = 2;
-      if(r.min > 0 && r.min < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.min), yTop); ctx.lineTo(xOf(r.min), yBot); ctx.stroke(); }
-      if(r.max > 0 && r.max < 255){ ctx.beginPath(); ctx.moveTo(xOf(r.max), yTop); ctx.lineTo(xOf(r.max), yBot); ctx.stroke(); }
+    };
+    const loAny = (chKey && state.range[chKey]) ? state.range[chKey].min : Math.min(...CHS.map(k => state.range[k].min));
+    const hiAny = (chKey && state.range[chKey]) ? state.range[chKey].max : Math.max(...CHS.map(k => state.range[k].max));
+    const legendLift = chKey ? 0 : 20;   // 겹침 모드의 하단 범례(■ R ■ G ■ B ■ L)와 겹치지 않게
+    const edgeShiftL = (loAny < 0 ? 20 : 0) + legendLift;    // 왼쪽 '데이터 밖' 태그와 겹치지 않게
+    const edgeShiftR = (hiAny > 255 ? 20 : 0) + legendLift;
+    if(chKey && state.range[chKey]){
+      drawEdgePair(state.range[chKey], COLORS[chKey], edgeShiftL, edgeShiftR);
+    }else if(!chKey){
+      if(allEq){
+        drawEdgePair(state.range.R, '#e6edf7', edgeShiftL, edgeShiftR);
+      }else{
+        CHS.forEach(k => {
+          const r = state.range[k];
+          if(r.min > 0 && r.min < 255) drawEdgeLine(r.min, COLORS[k]);
+          if(r.max > 0 && r.max < 255) drawEdgeLine(r.max, COLORS[k]);
+        });
+      }
     }
 
     // ---- 0·255 클램핑 초과 강조 기둥 (Y축 상한 초과분은 플롯 상단까지 꽉 채워 그림) ----
@@ -1924,11 +2596,11 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(txt, bx + 7, by + bh / 2 + 0.5);
     };
-    if(chKey){
+    if(chKey && state.range[chKey]){
       const r = state.range[chKey];
       if(r.min < 0) drawOutsideTag(`◀ ${r.min} 데이터 밖`, 'left');
       if(r.max > 255) drawOutsideTag(`${r.max} 데이터 밖 ▶`, 'right');
-    }else{
+    }else if(!chKey){
       const lo = Math.min(...CHS.map(k => state.range[k].min));
       const hi = Math.max(...CHS.map(k => state.range[k].max));
       if(lo < 0) drawOutsideTag(`◀ ${lo} 데이터 밖`, 'left');
@@ -1937,7 +2609,7 @@
 
     // peak marker + labels, or overlay legend
     if(chKey){
-      const cs = state.stats.corr[chKey];
+      const cs = AS.corr[chKey];
       if(cs.peak >= 0){
         const px = xOf(cs.peak + 0.5);
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -1948,7 +2620,7 @@
       ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       ctx.font = '800 13px "Malgun Gothic", system-ui, sans-serif';
       ctx.fillStyle = COLORS[chKey];
-      ctx.fillText(`${chKey} 채널`, padL + 8, yTop + 5);
+      ctx.fillText(isLum ? '휘도 L (Y′)' : `${chKey} 채널`, padL + 8, yTop + 5);
       ctx.font = '10.5px ui-monospace, Consolas, monospace';
       ctx.fillStyle = '#7d92b2';
       const subTxt = `${isLog ? '로그 · ' : ''}보정 최대 ${fmtInt(maxVal)}px${basisTag} · 원본 ┈ 점선`;
@@ -1968,7 +2640,7 @@
       let lx = padL + 10;
       ctx.font = '800 12.5px "Malgun Gothic", system-ui, sans-serif';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      CHS.forEach(k => {
+      ['R', 'G', 'B', 'L'].forEach(k => {
         ctx.fillStyle = COLORS[k];
         ctx.fillText(`■ ${k}`, lx, yTop + plotH - 24);
         lx += 46;
@@ -1980,7 +2652,9 @@
 
     // ---- range pill (top right) ----
     let pillTxt;
-    if(chKey){
+    if(isLum){
+      pillTxt = '휘도 L · 읽기 전용';
+    }else if(chKey){
       const r = state.range[chKey];
       pillTxt = `[${r.min}, ${r.max}]  ×${(255 / (r.max - r.min)).toFixed(2)}`;
     }else{
@@ -2033,8 +2707,9 @@
   }
 
   function attachHistCanvasEvents(cv){
+    const isLum = cv._ch === 'L';
     cv.addEventListener('pointerdown', e => {
-      if(!state.stats) return;
+      if(!state.stats || isLum) return;
       const g = cv._geom; if(!g) return;
       const p = canvasPos(cv, e);
       if(p.y < g.yTop || p.y > g.yBot || p.x < g.padL || p.x > g.padL + g.plotW) return;
@@ -2079,7 +2754,7 @@
         return;
       }
       const inPlot = p.x >= g.padL && p.x <= g.padL + g.plotW && p.y >= g.yTop && p.y <= g.yBot;
-      cv.style.cursor = inPlot ? (e.shiftKey ? 'zoom-in' : 'ew-resize') : 'default';
+      cv.style.cursor = inPlot ? (isLum ? 'default' : (e.shiftKey ? 'zoom-in' : 'ew-resize')) : 'default';
       if(inPlot) updateHistHover(e, p, cv);
       else hideTooltip();
     });
@@ -2089,7 +2764,7 @@
     });
 
     cv.addEventListener('wheel', e => {
-      if(!state.stats) return;
+      if(!state.stats || isLum) return;
       const g = cv._geom; if(!g) return;
       const p = canvasPos(cv, e);
       if(p.x < g.padL || p.x > g.padL + g.plotW || p.y < g.yTop || p.y > g.yBot) return;
@@ -2127,7 +2802,8 @@
       state.hoverCanvas = cv;
       drawHistogram();
     }
-    const s = state.stats;
+    const s = activeStats();
+    if(!s) return;
     const row = k => {
       const c = s.corr[k].hist[v], o = s.orig[k].hist[v];
       return `<div class="tt-row"><span class="dot" style="background:${COLORS[k]}"></span>` +
@@ -2138,7 +2814,7 @@
     let note = '';
     if(v === 0) note = '<div style="color:#ff8f8f;font-size:11px;margin-top:3px;">◆ 0 클리핑(암부 잘림) 구간</div>';
     else if(v >= 250) note = '<div style="color:#ff8f8f;font-size:11px;margin-top:3px;">◆ 250–255 포화/클리핑 참고 구간</div>';
-    histTooltip.innerHTML = `<div class="tt-title">밝기 값 <b class="num">${v}</b></div>` + row('R') + row('G') + row('B') + note;
+    histTooltip.innerHTML = `<div class="tt-title">밝기 값 <b class="num">${v}</b> <span style="font-weight:500;font-size:11px;color:#8fa3c0;">· ${state.roi && state.histScope !== 'full' ? 'ROI 영역' : '전체 이미지'}</span></div>` + row('R') + row('G') + row('B') + row('L') + note;
     histTooltip.style.display = 'block';
 
     const ttW = histTooltip.offsetWidth, ttH = histTooltip.offsetHeight;
@@ -2159,7 +2835,7 @@
       state.hoverValue = null;
       state.hoverCanvas = null;
       if(state.stats){
-        if(state.mode === 'separate') PANEL_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
+        if(state.mode === 'separate') HIST_ORDER.forEach(ch => drawHistPanel(sepCanvases[ch], ch, HIST_SEP_H));
         else drawHistPanel(overlayCanvas, null, HIST_OVL_H);
       }
     }
@@ -2167,7 +2843,7 @@
 
   // ---------------- stats table ----------------
   function renderStats(){
-    const s = state.stats;
+    const s = activeStats();
     if(!s) return;
     const o = s.orig, c = s.corr;
     const cell = (v, cls = '') => `<td class="num ${cls}">${v}</td>`;
@@ -2225,27 +2901,41 @@
   }
 
   function buildCSV(){
-    const s = state.stats;
+    const s = activeStats();
     const rows = [];
-    rows.push(['RGB 히스토그램 분석·보정 요약']);
+    rows.push(['RGB 히스토그램 분석·보정 v2.1 (ROI 박스·봉오리 보존 자동 보정) 요약']);
     rows.push(['생성 시각', new Date().toLocaleString('ko-KR')]);
     rows.push(['파일명', state.fileName]);
     rows.push(['이미지 크기(px)', state.width + ' x ' + state.height]);
     rows.push(['분석 영역', state.roi
-      ? `ROI (${s.region.x1},${s.region.y1})-(${s.region.x2},${s.region.y2}) / ${s.region.w}x${s.region.h}px`
+      ? `ROI (${s.region.x1},${s.region.y1})-(${s.region.x2},${s.region.y2}) / ${s.region.w}x${s.region.h}px (전체의 ${(s.n / (state.width * state.height) * 100).toFixed(2)}%)`
       : '전체 이미지']);
+    rows.push(['히스토그램 기준', state.roi ? (state.histScope === 'full' ? '전체 이미지 (ROI 박스 선택됨)' : 'ROI 박스 안') : '전체 이미지']);
     rows.push(['분석 영역 픽셀 수', s.n]);
+    rows.push(['보정 적용 범위', state.applyTarget === 'roi' && state.roi ? 'ROI 박스 안에만' : '전체 이미지']);
     rows.push([]);
     rows.push(['보정 설정']);
     rows.push(['방식', '입력 영역 [최소, 최대] → 출력 0~255 선형 매핑']);
     rows.push(['히스토그램 Y축 기준', state.excludeClipScale ? '1~254 내부 분포 최댓값(0·255 끝단 클램핑 제외, 초과분은 상단 강조 기둥·▲ 수치)' : '0~255 전체 최댓값 포함', state.scale === 'log' ? '로그 스케일' : '선형 스케일']);
     rows.push(['R·G·B 연동', state.link ? '연동' : '채널별 개별']);
     rows.push(['공식', 'new = clamp(round((old - min) / (max - min) * 255), 0, 255)']);
-    rows.push(['채널', '입력 최소(min)', '입력 최대(max)', '폭(width)', '중심(center)', '등가 곱하기(gain)', '등가 더하기(offset)', '수식']);
+    if(state.auto && state.auto.active){
+      const a = state.auto, band = a.band || autoBandOf(a.outMode);
+      rows.push(['자동 보정(ROI 기준)', `${a.mode === 'common' ? '공통 스트레칭' : '채널별 스트레칭'} · 입력 ${autoBasisTxt(a.pct)} · 출력 ${band.label} · Gain 상한 ${a.gainCap > 0 ? a.gainCap.toFixed(1) + '배' : '제한 없음'} · ${a.region} 기준`]);
+      CHS.forEach(ch => {
+        const m = a.meta.channels[ch];
+        rows.push([`자동 보정 계획 ${ch}`, `입력 [${m.inLo}, ${m.inHi}] → 출력 [${state.luts[ch][m.inLo]}, ${state.luts[ch][m.inHi]}] · 요청 Gain ×${m.gainReq.toFixed(3)} · 적용 Gain ×${m.gain.toFixed(3)}${m.capped ? ' (상한 적용 · 봉오리 중앙 배치)' : ''}`]);
+      });
+      const cp = clipOfPooled();
+      rows.push(['ROI 클리핑(보정 후, 0/255 평균 %)', cp.total.toFixed(2), '0 클리핑 ' + cp.c0.toFixed(2) + '%', '255 클리핑 ' + cp.c255.toFixed(2) + '%']);
+    }else{
+      rows.push(['자동 보정(ROI 기준)', '미적용']);
+    }
+    rows.push(['채널', '입력 최소(min)', '입력 최대(max)', '폭(width)', 'Shift(입력 오프셋)', 'Gain(증폭 배수)', '중심(center)', '등가 곱하기(gain)', '등가 더하기(offset)', '수식']);
     CHS.forEach(ch => {
       const rng = state.range[ch];
       const eq = eqParams(ch);
-      rows.push([ch, rng.min, rng.max, eq.w, ((rng.min + rng.max) / 2).toFixed(1), eq.g.toFixed(4), eq.o.toFixed(2), formulaStr(ch)]);
+      rows.push([ch, rng.min, rng.max, eq.w, (-rng.min), (255 / eq.w).toFixed(4), ((rng.min + rng.max) / 2).toFixed(1), eq.g.toFixed(4), eq.o.toFixed(2), formulaStr(ch)]);
     });
     rows.push([]);
     rows.push(['지표', '원본_R', '원본_G', '원본_B', '보정_R', '보정_G', '보정_B']);
@@ -2265,13 +2955,19 @@
     put('255 클리핑 비율(%)', x => x.clip255.toFixed(2));
     put('클리핑 합계(0 또는 255, %)', x => x.clip.toFixed(2));
     rows.push([]);
+    rows.push(['휘도 L(Y′ = 0.2126R+0.7152G+0.0722B)', '원본', '보정 후']);
+    rows.push(['평균', s.orig.L.mean.toFixed(2), s.corr.L.mean.toFixed(2)]);
+    rows.push(['표준편차', s.orig.L.std.toFixed(2), s.corr.L.std.toFixed(2)]);
+    rows.push(['최소값(관측)', s.orig.L.min, s.corr.L.min]);
+    rows.push(['최대값(관측)', s.orig.L.max, s.corr.L.max]);
+    rows.push([]);
     rows.push(['평균 변화(보정-원본)', 'R', 'G', 'B']);
     rows.push(['Δ평균', ...CHS.map(ch => (s.corr[ch].mean - s.orig[ch].mean).toFixed(2))]);
     rows.push([]);
     rows.push(['히스토그램 원시 카운트 (밝기값 0-255)']);
-    rows.push(['밝기값', '원본_R', '원본_G', '원본_B', '보정_R', '보정_G', '보정_B']);
+    rows.push(['밝기값', '원본_R', '원본_G', '원본_B', '원본_L', '보정_R', '보정_G', '보정_B', '보정_L']);
     for(let v = 0; v < 256; v++){
-      rows.push([v, s.orig.R.hist[v], s.orig.G.hist[v], s.orig.B.hist[v], s.corr.R.hist[v], s.corr.G.hist[v], s.corr.B.hist[v]]);
+      rows.push([v, s.orig.R.hist[v], s.orig.G.hist[v], s.orig.B.hist[v], s.orig.L.hist[v], s.corr.R.hist[v], s.corr.G.hist[v], s.corr.B.hist[v], s.corr.L.hist[v]]);
     }
     return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   }
@@ -2290,7 +2986,7 @@
   }
 
   btnCsv.addEventListener('click', () => {
-    if(!state.stats) return;
+    if(!activeStats()) return;
     const csv = buildCSV();
     downloadBlob(new Blob([csv], { type:'text/csv;charset=utf-8' }), `RGB_histogram_${baseName()}_${stamp()}.csv`);
     toast('CSV 파일을 저장했습니다.');
@@ -2298,10 +2994,10 @@
 
   // ---------------- export: histogram PNG ----------------
   btnPng.addEventListener('click', () => {
-    if(!state.stats) return;
-    const s = state.stats;
+    const s = activeStats();
+    if(!s) return;
     const canvases = state.mode === 'separate'
-      ? PANEL_ORDER.map(ch => sepCanvases[ch])
+      ? HIST_ORDER.map(ch => sepCanvases[ch])
       : [overlayCanvas];
     const CW = 1280, pad = 36;
     const histW = CW - pad * 2;
@@ -2329,7 +3025,7 @@
     ctx.fillText('RGB 히스토그램 분석 · 보정 (입력 영역 → 0~255)', pad, 42);
     ctx.font = '13.5px "Malgun Gothic", system-ui, sans-serif';
     ctx.fillStyle = '#9fb3d1';
-    ctx.fillText(`${state.fileName}  ·  ${regionTxt}  ·  히스토그램: ${state.mode === 'separate' ? '채널 분리 (B/G/R)' : '3채널 겹침'} / ${state.scale === 'log' ? '로그' : '선형'} / Y축 ${state.excludeClipScale ? '1–254 기준(끝단 클램핑 제외)' : '0–255 전체'}  ·  ${new Date().toLocaleString('ko-KR')}`, pad, 68);
+    ctx.fillText(`${state.fileName}  ·  ${regionTxt}  ·  히스토그램: ${state.mode === 'separate' ? '채널 분리 (B/G/R/L)' : '채널 겹침 (RGB+L)'} / ${state.scale === 'log' ? '로그' : '선형'} / Y축 ${state.excludeClipScale ? '1–254 기준(끝단 클램핑 제외)' : '0–255 전체'}  ·  ${new Date().toLocaleString('ko-KR')}`, pad, 68);
 
     ctx.fillStyle = '#e6edf7';
     ctx.font = '700 13px ui-monospace, Consolas, monospace';
@@ -2345,7 +3041,7 @@
 
     ctx.fillStyle = '#7d92b2';
     ctx.font = '11.5px "Malgun Gothic", system-ui, sans-serif';
-    ctx.fillText('막대/실선 = 보정 후 분포 · ┈ 점선 실루엣 = 원본(보정 전) 분포 · 밝은 밴드 = 선택한 입력 영역 [최소, 최대] · 빨간 영역 = 250–255 포화/클리핑 참고 · ▲ = 보정 후 주 피크 · 주황 기둥 = Y축 상한 초과 클램핑(0·255)', pad, CH - 18);
+    ctx.fillText('막대/실선 = 보정 후 분포 · ┈ 점선 실루엣 = 원본(보정 전) 분포 · ┆ 점선 세로선 = 입력 영역 경계 [최소, 최대] · 빨간 영역 = 250–255 포화/클리핑 참고 · ▲ = 보정 후 주 피크 · 주황 기둥 = Y축 상한 초과 클램핑(0·255)', pad, CH - 18);
 
     c.toBlob(blob => {
       if(!blob){ toast('PNG 생성에 실패했습니다.'); return; }
@@ -2382,7 +3078,19 @@
   buildChannelSummary();
   buildLUT();
   syncControls();
+  syncScopeUI();
+  updateAutoUI();
   drawHistogram();
+
+  // v2: 검증·디버깅용 공개 핸들 (앱 동작에는 영향 없음)
+  window.__rgbV2 = {
+    get state(){ return state; },
+    activeStats,
+    computeAutoRanges,
+    computeAutoPlan,
+    planChannelAuto,
+    autoBandOf
+  };
 })();
 </script>
 </body>

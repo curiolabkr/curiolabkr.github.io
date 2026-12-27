@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#111317">
 <title>내 눈의 색깔 경계 찾기 (CCP) · 호기심실험실</title>
-<meta name="description" content="드레스·운동화·손 위 알약의 색이 갈리는 경계(CCP)를 A vs B 6번 선택으로 찾고, 내 CCT(색 구분 민감도)와 함께 누적 분포 위에서 내 위치를 비교하는 시각 실험 도구.">
+<meta name="description" content="드레스·운동화·손 위 알약의 색이 갈리는 경계(CCP)를 A vs B 6번 선택으로 찾고, 내 CCT(색 구분 민감도)와 함께 누적 분포 위에서 내 위치를 비교하는 시각 실험 도구. 1탭 설문 3칸(연령대·스마트폰 사용 시간·화면 모드)과 내 결과 공유하기 버튼 포함.">
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -404,6 +404,60 @@
   .rank-foot-note { font-size: 11px; color: #6f7886; word-break: keep-all; }
   .rank-foot .link-btn { font-size: 12px; }
 
+  /* ───────── v2: 초간단 설문 3칸 (1탭 선택) ───────── */
+  .survey-field {
+    padding: 13px 13px 5px; border-radius: 16px;
+    background: #14171c; border: 1px solid var(--line);
+  }
+  .survey-field .field-head { margin-bottom: 4px; }
+  .survey-sub { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: #8b93a1; word-break: keep-all; }
+  .survey-sub b { color: #dfe4ea; }
+  .survey-q { margin-bottom: 10px; }
+  .survey-label { display: block; margin: 0 0 6px 2px; font-size: 12.5px; font-weight: 700; color: #99a1af; }
+  .chips-survey { gap: 6px; }
+  .chips-survey .chip { min-height: 38px; padding: 0 11px; font-size: 13.5px; }
+  .survey-progress.ok { color: #6fdca3; }
+
+  /* ───────── v2: 내 결과 공유하기 + 토스트 ───────── */
+  .share-card { padding: 16px; margin-bottom: 12px; border-color: rgba(143, 211, 255, 0.30); }
+  .share-prev {
+    margin: 0 0 12px; padding: 10px 12px; border-radius: 12px;
+    background: #12151a; border: 1px dashed #2e343d;
+    font-size: 13.5px; line-height: 1.55; color: #dfe4ea; word-break: keep-all;
+  }
+  .btn-share { background: #8fd3ff; color: #0b1118; }
+  .btn-share:hover { background: #b4e4ff; }
+  .btn-share.done { background: #6fdca3; color: #0b1a12; }
+  .share-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.55; color: #7f8896; text-align: center; word-break: keep-all; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 95;
+    transform: translate(-50%, 12px);
+    max-width: min(92vw, 460px); padding: 12px 18px; border-radius: 999px;
+    background: #eef1f5; color: #101318;
+    font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease;
+    word-break: keep-all;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ───────── v2: 연령대별 참여 현황 (작은 막대) ───────── */
+  .age-bars { margin: 0 0 12px; padding: 12px 12px 10px; border-radius: 14px; background: #12151a; border: 1px solid var(--line); }
+  .age-bars .rank-sub { margin: 0 0 4px; }
+  .age-bars-note { font-size: 11px; font-weight: 600; color: #7f8896; }
+  .age-row { display: grid; grid-template-columns: 58px 1fr 46px; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }
+  .age-lab { font-weight: 700; color: #dfe4ea; white-space: nowrap; }
+  .age-me { display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 999px; background: #8fd3ff; color: #0b1118; font-size: 10px; font-weight: 800; vertical-align: 1px; }
+  .age-track { display: block; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+  .age-fill { display: block; height: 100%; border-radius: 6px; background: #4f8fbf; min-width: 2px; }
+  .age-n { text-align: right; font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .age-row.mine .age-lab { color: #8fd3ff; }
+  .age-row.mine .age-fill { background: #8fd3ff; }
+  @media (max-width: 420px) {
+    .chips-survey[data-group="ageGroup"] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+    .chips-survey[data-group="ageGroup"] .chip { padding: 0 2px; font-size: 13px; }
+  }
+
   @media (min-width: 760px) {
     .screen-intro, .screen-step { padding-top: 16px; }
     .wrap { max-width: 620px; }
@@ -432,7 +486,43 @@
     <p class="eyebrow">호기심실험실 · 시각 실험</p>
     <h1 class="title" id="intro-title">내 눈의 색깔 경계 찾기 <span class="ver">(CCP)</span></h1>
     <p class="guide">이 도구는 의학적 진단이 아니라 <b>개인별 CCT(색 구분 민감도) ↔ CCP(색이 뒤집히는 경계)</b> 짝 데이터를 모으는 실험용 도구입니다.</p>
-    <p class="intro-meta">1단계 CCT 측정(약 1분) → 2단계 이미지 3장 A vs B(각 6번) → 3단계 결과 요약 &amp; ‘다른 사람들 중 나는 여기쯤?’ 누적 비교</p>
+    <p class="intro-meta">내 정보 3칸(5초) → 1단계 CCT 측정(약 1분) → 2단계 이미지 3장 A vs B(각 6번) → 3단계 결과 요약 &amp; ‘다른 사람들 중 나는 여기쯤?’ 누적 비교</p>
+
+    <div class="field survey-field" id="survey-block">
+      <div class="field-head">
+        <span class="field-label">내 정보 3칸</span>
+        <span class="field-opt survey-progress" id="survey-progress">탭 3번이면 끝 · 안 해도 시작돼요</span>
+      </div>
+      <p class="survey-sub">통계에 쓸 <b>익명 3칸</b> 질문이에요. 아래에서 <b>한 번씩만</b> 눌러 주세요 (5초).</p>
+      <div class="survey-q">
+        <span class="survey-label" id="label-age">① 연령대</span>
+        <div class="chips chips-survey" data-group="ageGroup" role="group" aria-labelledby="label-age">
+          <button type="button" class="chip" data-value="10대">10대</button>
+          <button type="button" class="chip" data-value="20대">20대</button>
+          <button type="button" class="chip" data-value="30대">30대</button>
+          <button type="button" class="chip" data-value="40대">40대</button>
+          <button type="button" class="chip" data-value="50대">50대</button>
+          <button type="button" class="chip" data-value="60대+">60대+</button>
+        </div>
+      </div>
+      <div class="survey-q">
+        <span class="survey-label" id="label-hours">② 하루 스마트폰 사용 시간</span>
+        <div class="chips chips-survey" data-group="phoneHours" role="group" aria-labelledby="label-hours">
+          <button type="button" class="chip" data-value="2시간 미만">2시간 미만</button>
+          <button type="button" class="chip" data-value="2~4시간">2~4시간</button>
+          <button type="button" class="chip" data-value="4~6시간">4~6시간</button>
+          <button type="button" class="chip" data-value="6시간+">6시간+</button>
+        </div>
+      </div>
+      <div class="survey-q">
+        <span class="survey-label" id="label-mode">③ 지금 화면 모드</span>
+        <div class="chips chips-survey" data-group="screenMode" role="group" aria-labelledby="label-mode">
+          <button type="button" class="chip" data-value="주간 모드(밝음)">주간 모드(밝음)</button>
+          <button type="button" class="chip" data-value="야간/블루라이트 차단">야간/블루라이트 차단</button>
+          <button type="button" class="chip" data-value="모름">모름</button>
+        </div>
+      </div>
+    </div>
 
     <div class="field">
       <div class="field-head"><span class="field-label">측정 전 체크리스트</span><span class="field-opt">3가지 모두 확인</span></div>
@@ -475,7 +565,7 @@
       <button type="button" class="btn-primary" id="btn-start-cct" disabled>CCT 측정부터 시작하기 (권장)</button>
       <button type="button" class="btn-ghost" id="btn-skip-cct" disabled>CCT 건너뛰고 바로 이미지 테스트</button>
     </div>
-    <p class="footnote">화면 밝기·색온도(야간 모드)에 따라 수치가 달라질 수 있습니다. 이름·연락처 같은 개인 정보는 저장하지 않습니다.</p>
+    <p class="footnote">화면 밝기·색온도(야간 모드)에 따라 수치가 달라질 수 있습니다. 이름·연락처 같은 개인 정보는 저장하지 않으며, 연령대·스마트폰 사용 시간·화면 모드 3칸은 익명 통계로만 씁니다.</p>
   </div>
 </section>
 
@@ -580,6 +670,13 @@
       <p class="step-sub" id="res-meta"></p>
     </header>
 
+    <section class="card share-card" id="res-share" aria-label="내 결과 공유하기">
+      <h2 class="card-title">친구에게 내 결과 공유하기</h2>
+      <p class="share-prev" id="share-preview"></p>
+      <button type="button" class="btn-primary btn-share" id="btn-share">내 결과 공유하기</button>
+      <p class="share-note" id="share-note">탭 한 번이면 결과 문구가 복사돼요 — 친구에게 붙여넣기만 하면 끝!</p>
+    </section>
+
     <section class="card env-card" id="res-env" aria-label="환경 꼬리표"></section>
     <section class="card cct-card" id="res-cct" aria-label="CCT 수치"></section>
 
@@ -615,6 +712,11 @@
         </div>
       </div>
       <p class="rank-note" id="rank-note"></p>
+
+      <div class="age-bars" id="age-bars" hidden aria-label="연령대별 참여 현황">
+        <h3 class="rank-sub">연령대별 참여 현황 <span class="age-bars-note">· 익명 집계 (건수)</span></h3>
+        <div id="age-rows"></div>
+      </div>
 
       <div class="rank-error" id="rank-error" role="alert" hidden>
         <strong>집계를 불러오지 못했어요</strong><span id="rank-error-text"></span>
@@ -704,6 +806,7 @@
 
 <div id="blank" class="blank" aria-hidden="true"></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -714,10 +817,12 @@
      · GAS_ENDPOINT 가 빈 문자열("")이면 아무 곳으로도 전송하지 않습니다(완전 오프라인).
        → 결과 화면의 누적 비교는 '[예시 데이터 · 구글 시트 연결 전]' 48건 예시 분포로만 보입니다.
      · 누적 집계를 켜려면:
-         1) 구글 시트 → [확장 프로그램] → [Apps Script] 에 downloads/CCP_최종_구글시트_AppsScript.gs 전체를 붙여넣고 저장
+         1) 구글 시트 → [확장 프로그램] → [Apps Script] 에 downloads/CCP_배포패키지/AppsScript_v2_survey.gs 전체를 붙여넣고 저장
+            (기존 v1 스크립트를 쓰던 시트라면: 편집기 내용을 교체 저장 → [배포] → [배포 관리] → 수정(연필) → 버전 '새 버전' → [배포])
          2) [배포] → [새 배포] → 유형 [웹 앱] → 실행 권한 '나' / 액세스 권한 '모든 사용자' → 배포
          3) 나온 …/exec URL 을 아래 GAS_ENDPOINT 에 붙여넣습니다.
-     · 보내는 값: 환경 꼬리표 + CCT R·G·B + 드레스·운동화·손 위 알약의 경계 구간 [lo, hi](first=lo, second=hi) · 평균(ccpAvg) · 범위 폭(spread=hi−lo) (익명)
+     · 보내는 값: 환경 꼬리표 + 설문 3칸(ageGroup·phoneHours·screenMode) + B÷(R·G 평균) 비율(bRgRatio) + CCT R·G·B
+       + 드레스·운동화·손 위 알약의 경계 구간 [lo, hi](first=lo, second=hi) · 평균(ccpAvg) · 범위 폭(spread=hi−lo) (익명)
        이름·연락처 같은 개인 식별 정보는 보내지 않습니다.
      ════════════════════════════════════════════════════════════════════ */
   var GAS_ENDPOINT = "https://script.google.com/macros/s/AKfycbx-jRmCgVrFgoNwptJ9nrfTNhjUUGW_xTnwLT1u9h2QtmVFZPx8MA7ot71xuNrrzyKg/exec";
@@ -726,6 +831,11 @@
   var COPY_MS = 2400;
   var AB_ROUNDS = 6;       /* A vs B 이진 탐색 횟수 */
   var ADVANCE_MS = 1200;   /* 이미지 완료 후 다음 이미지로 자동 이동까지 기다리는 시간 */
+  var SHARE_URL = 'https://curiolabkr.tistory.com/5';
+  var SURVEY_KEYS = ['ageGroup', 'phoneHours', 'screenMode'];
+  var AGE_GROUPS = ['10대', '20대', '30대', '40대', '50대', '60대+'];
+  var PHONE_HOURS = ['2시간 미만', '2~4시간', '4~6시간', '6시간+'];
+  var SCREEN_MODES = ['주간 모드(밝음)', '야간/블루라이트 차단', '모름'];
 
   /* ───────── CCT (내 눈의 색 구분력 측정기 (CCT) 알고리즘 그대로) ───────── */
   var BASE = 128;
@@ -789,6 +899,15 @@
   function numOrNull(v) { if (v === '' || v === null || v === undefined) return null; var n = Number(v); return isFinite(n) ? Math.round(n * 10) / 10 : null; }
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
   function stamp(dt) { return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()) + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()); }
+  function isNumVal(v) { return v !== null && v !== undefined && v !== '' && typeof Number(v) === 'number' && isFinite(Number(v)); }
+  /* B ÷ (R·G 평균) 비율 — 세 축이 모두 숫자이고 평균 > 0 일 때만 (소수 둘째 자리) */
+  function computeBRgRatio(R, G, B) {
+    if (!isNumVal(R) || !isNumVal(G) || !isNumVal(B)) return null;
+    var mean = (Number(R) + Number(G)) / 2;
+    if (!(mean > 0)) return null;
+    var v = Math.round((Number(B) / mean) * 100) / 100;
+    return isFinite(v) ? v : null;
+  }
 
   function detectDevice() {
     var ua = navigator.userAgent || '';
@@ -850,7 +969,14 @@
     btnRestart: $('btn-restart'),
     fallback: $('fallback'),
     fallbackMsg: $('fallback-msg'),
-    fallbackText: $('fallback-text')
+    fallbackText: $('fallback-text'),
+    surveyProgress: $('survey-progress'),
+    sharePreview: $('share-preview'),
+    shareNote: $('share-note'),
+    btnShare: $('btn-share'),
+    toast: $('toast'),
+    ageBars: $('age-bars'),
+    ageRows: $('age-rows')
   };
 
   function announce(msg) { el.live.textContent = msg; }
@@ -864,6 +990,7 @@
     startedAt: null,
     finishedAt: null,
     env: { room: '보통', device: detectDevice(), night: '모름' },
+    survey: { ageGroup: '', phoneHours: '', screenMode: '' },
     checks: { nightOff: false, brightness: false, front: false },
     cct: {
       measured: false, skipped: false,
@@ -1489,11 +1616,16 @@
         note: 'CCT 측정을 건너뛰고 수동 입력(선택)만 사용'
       };
     }
+    var bRgRatio = computeBRgRatio(cctOut.R, cctOut.G, cctOut.B);
     return {
       schema: 'ccp-inference-v1',
       tool: '내 눈의 색깔 경계 찾기 (CCP)',
       measuredAt: when.toISOString(),
       env: { roomLight: state.env.room, device: state.env.device, nightMode: state.env.night },
+      ageGroup: state.survey.ageGroup || null,
+      phoneHours: state.survey.phoneHours || null,
+      screenMode: state.survey.screenMode || null,
+      bRgRatio: bRgRatio,
       checklist: { nightModeOff: state.checks.nightOff, brightnessFixed: state.checks.brightness, frontView: state.checks.front },
       cct: cctOut,
       unit: 'channel-offset(0-255)',
@@ -1504,10 +1636,19 @@
   }
 
   function renderEnvCard() {
-    var h = '<h2 class="card-title">환경 꼬리표</h2><div class="badges">'
+    var ratio = computeBRgRatio(
+      (state.cct.measured && state.cct.results) ? state.cct.results[0].threshold : numOrNull(state.cct.manual.R),
+      (state.cct.measured && state.cct.results) ? state.cct.results[1].threshold : numOrNull(state.cct.manual.G),
+      (state.cct.measured && state.cct.results) ? state.cct.results[2].threshold : numOrNull(state.cct.manual.B)
+    );
+    var h = '<h2 class="card-title">환경 꼬리표 · 내 정보 3칸</h2><div class="badges">'
       + '<span class="badge"><b>방 밝기</b>' + state.env.room + '</span>'
       + '<span class="badge"><b>기기</b>' + state.env.device + '</span>'
       + '<span class="badge"><b>야간 모드</b>' + state.env.night + '</span>'
+      + '<span class="badge"><b>연령대</b>' + (state.survey.ageGroup || '미응답') + '</span>'
+      + '<span class="badge"><b>스마트폰</b>' + (state.survey.phoneHours || '미응답') + '</span>'
+      + '<span class="badge"><b>화면 모드</b>' + (state.survey.screenMode || '미응답') + '</span>'
+      + (ratio !== null ? '<span class="badge"><b>B÷(R·G 평균)</b>' + ratio.toFixed(2) + '</span>' : '')
       + '<span class="badge"><b>측정 시각</b>' + stamp(state.finishedAt || new Date()) + '</span>'
       + '</div>';
     el.resEnv.innerHTML = h;
@@ -1726,6 +1867,19 @@
     };
   }
 
+  /* 연령대·사용시간·화면모드별 건수(선택 필드) 정리 — 없거나 0뿐이면 null (화면은 블록을 숨긴다) */
+  function normalizeCounts(obj, keys) {
+    if (!obj || typeof obj !== 'object') return null;
+    var out = {}, any = 0, i;
+    for (i = 0; i < keys.length; i++) {
+      var v = Number(obj[keys[i]]);
+      if (isFinite(v) && v > 0) { out[keys[i]] = Math.floor(v); any += out[keys[i]]; }
+    }
+    var un = Number(obj['']);
+    if (isFinite(un) && un > 0) { out[''] = Math.floor(un); any += out['']; }
+    return any > 0 ? out : null;
+  }
+
   /* 서버(doGet) 응답 검증 — 형식이 어긋나면 null (예시 데이터로 몰래 대체하지 않는다) */
   function normalizeLive(d) {
     if (!d || typeof d !== 'object' || d.ok !== true) return null;
@@ -1734,7 +1888,12 @@
     for (var i = 0; i < chs.length; i++) if (!Array.isArray(d.cct[chs[i]])) return null;
     var ks = ['dress', 'shoe', 'hand'];
     for (var j = 0; j < ks.length; j++) if (!d.images[ks[j]] || !Array.isArray(d.images[ks[j]].bins)) return null;
-    return { total: d.total, cct: d.cct, images: d.images };
+    return {
+      total: d.total, cct: d.cct, images: d.images,
+      byAge: normalizeCounts(d.byAge, AGE_GROUPS),
+      byHours: normalizeCounts(d.byHours, PHONE_HOURS),
+      byMode: normalizeCounts(d.byMode, SCREEN_MODES)
+    };
   }
 
   function histFor(id, stats) {
@@ -1912,6 +2071,31 @@
     pos.textContent = positionText(loc, st, nAxis);
   }
 
+  /* v2: 연령대별 참여 현황 작은 막대 — byAge 집계가 없으면 블록을 조용히 숨긴다(깨짐 0) */
+  function renderAgeBars() {
+    if (!el.ageBars || !el.ageRows) return;
+    var st = rankState;
+    var by = (st.source === 'live' && st.stats) ? st.stats.byAge : null;
+    if (!by) { el.ageBars.hidden = true; el.ageRows.innerHTML = ''; return; }
+    var max = 0, i;
+    for (i = 0; i < AGE_GROUPS.length; i++) if ((by[AGE_GROUPS[i]] || 0) > max) max = by[AGE_GROUPS[i]];
+    if ((by[''] || 0) > max) max = by[''];
+    if (!max) { el.ageBars.hidden = true; el.ageRows.innerHTML = ''; return; }
+    var list = AGE_GROUPS.concat(by[''] ? [''] : []);
+    var h = '';
+    for (i = 0; i < list.length; i++) {
+      var k = list[i];
+      var c = by[k] || 0;
+      var mine = (k !== '' && state.survey.ageGroup === k);
+      h += '<div class="age-row' + (mine ? ' mine' : '') + '" data-age="' + k + '">'
+        + '<span class="age-lab">' + (k === '' ? '미응답' : k) + (mine ? '<span class="age-me">나</span>' : '') + '</span>'
+        + '<span class="age-track"><i class="age-fill" style="width:' + (c ? Math.max(4, Math.round(c / max * 100)) : 0) + '%"></i></span>'
+        + '<span class="age-n">' + c + '건</span></div>';
+    }
+    el.ageRows.innerHTML = h;
+    el.ageBars.hidden = false;
+  }
+
   function renderRank() {
     var st = rankState;
     var hasEp = endpoint() !== '';
@@ -1968,6 +2152,7 @@
 
     var mine = myRankValues();
     for (var i = 0; i < DIST_IDS.length; i++) renderDist(DIST_IDS[i], mine[DIST_IDS[i]], st);
+    renderAgeBars();
   }
 
   /* 누적 비교에 꽂을 내 실측값 (CCT: 측정값 또는 수동 입력 / 이미지: 추정 CCP, 미측정이면 null) */
@@ -2007,6 +2192,10 @@
       schema: p.schema,
       measuredAt: p.measuredAt,
       env: { roomLight: p.env.roomLight, device: p.env.device, nightMode: p.env.nightMode },
+      ageGroup: p.ageGroup,
+      phoneHours: p.phoneHours,
+      screenMode: p.screenMode,
+      bRgRatio: p.bRgRatio,
       cct: { measured: p.cct.measured, R: p.cct.R, G: p.cct.G, B: p.cct.B },
       images: imgs
     };
@@ -2161,7 +2350,9 @@
       badgeHidden: $('rank-badge') ? $('rank-badge').hidden : true,
       postBadge: (pb && !pb.hidden) ? pb.textContent : '',
       note: $('rank-note') ? $('rank-note').textContent : '',
-      items: items
+      items: items,
+      byAge: (rankState.stats && rankState.stats.byAge) || null,
+      ageBarsHidden: el.ageBars ? el.ageBars.hidden : true
     };
   }
 
@@ -2181,6 +2372,8 @@
     el.fallback.hidden = true;
     el.fallbackMsg.textContent = '';
     el.fallbackText.value = '';
+    if (el.toast) el.toast.classList.remove('show');
+    renderShareCard();
     initRank();
   }
 
@@ -2253,6 +2446,136 @@
     }
   }
 
+  /* ───────── v2: 내 결과 공유하기 (1탭 → 클립보드 복사 + 모바일 navigator.share) ───────── */
+  var shareResetTimer = 0;
+  var toastTimer = 0;
+
+  function fmtShareNum(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    var n = Math.round(v * 10) / 10;
+    return (Math.floor(n) === n) ? String(n) : n.toFixed(1);
+  }
+
+  function buildShareText() {
+    var p = buildPayload();
+    var r = fmtShareNum(p.cct.R), g = fmtShareNum(p.cct.G), b = fmtShareNum(p.cct.B);
+    if (r !== null && g !== null && b !== null) {
+      return '나는 내 눈의 색 구분력(CCT) R' + r + '·G' + g + '·B' + b + '! 넌 몇 나와? 1분 테스트 👉 ' + SHARE_URL;
+    }
+    return '나는 내 눈의 색 구분력(CCT) 1분 테스트 해봤어! 넌 몇 나와? 👉 ' + SHARE_URL;
+  }
+
+  function canWebShare() {
+    try { return (typeof navigator.share === 'function'); } catch (err) { return false; }
+  }
+
+  function renderShareCard() {
+    if (!el.sharePreview || !el.btnShare) return;
+    el.sharePreview.textContent = buildShareText();
+    el.btnShare.textContent = '내 결과 공유하기';
+    el.btnShare.classList.remove('done');
+    if (el.shareNote) {
+      el.shareNote.textContent = canWebShare()
+        ? '탭 한 번이면 카카오톡·문자 등으로 바로 보낼 수 있어요. (결과 문구도 함께 복사돼요)'
+        : '탭 한 번이면 결과 문구가 복사돼요 — 친구에게 붙여넣기만 하면 끝!';
+    }
+  }
+
+  function showToast(msg, ms) {
+    if (!el.toast) return;
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { el.toast.classList.remove('show'); }, ms || 2600);
+  }
+
+  function setShareDone() {
+    if (!el.btnShare) return;
+    el.btnShare.textContent = '복사했어요 ✓';
+    el.btnShare.classList.add('done');
+    window.clearTimeout(shareResetTimer);
+    shareResetTimer = window.setTimeout(function () {
+      el.btnShare.textContent = '내 결과 공유하기';
+      el.btnShare.classList.remove('done');
+    }, COPY_MS);
+  }
+
+  function clipboardCopy(text, cb) {
+    var clip = null;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') clip = navigator.clipboard;
+    } catch (err) { clip = null; }
+    if (!clip) { cb(false); return; }
+    try {
+      var p = clip.writeText(text);
+      if (p && typeof p.then === 'function') {
+        p.then(function () { cb(true); }, function () { cb(false); });
+      } else cb(true);
+    } catch (err) { cb(false); }
+  }
+
+  function legacyCopy(text) {
+    var fb = el.fallbackText;
+    fb.value = text;
+    try {
+      fb.focus();
+      fb.select();
+      if (fb.setSelectionRange) fb.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } catch (err) { return false; }
+  }
+
+  function shareCopyResult(text, ok) {
+    if (ok || legacyCopy(text)) {
+      el.fallback.hidden = true;
+      el.fallbackText.value = '';
+      setShareDone();
+      showToast('복사했어요 ✓ 친구에게 붙여넣기만 하면 돼요');
+      el.resStatus.textContent = '내 결과 공유 문구를 클립보드에 복사했어요.';
+      announce('내 결과 공유 문구를 복사했어요.');
+      return;
+    }
+    el.fallback.hidden = false;
+    el.fallbackMsg.textContent = '자동 복사가 안 돼요. 아래 글을 길게 눌러 전체를 선택해 복사해 주세요.';
+    showToast('자동 복사가 막혀 있어요 — 아래 글상자에서 직접 복사해 주세요');
+    el.resStatus.textContent = '공유 문구 자동 복사가 막혀 있어요 — 아래 글상자에서 직접 복사해 주세요.';
+    announce('자동 복사가 막혀 있어요. 아래 글을 길게 눌러 복사해 주세요.');
+  }
+
+  function doShare() {
+    if (state.step !== 3) return;
+    var text = buildShareText();
+    var shareFn = null;
+    try { if (typeof navigator.share === 'function') shareFn = navigator.share.bind(navigator); } catch (err) { shareFn = null; }
+
+    if (shareFn) {
+      /* 모바일: 같은 순간에 클립보드에도 넣어 두고(best effort) 네이티브 공유 창을 연다 */
+      clipboardCopy(text, function () {});
+      try {
+        var res = shareFn({ title: '호기심실험실 · 내 눈의 색깔 경계 찾기 (CCP)', text: text });
+        if (res && typeof res.then === 'function') {
+          res.then(function () {
+            setShareDone();
+            showToast('공유 창으로 보냈어요 ✓');
+            el.resStatus.textContent = '공유 창으로 내 결과를 보냈어요.';
+            announce('공유 창으로 내 결과를 보냈어요.');
+          }, function (err) {
+            if (err && err.name === 'AbortError') {
+              showToast('공유를 취소했어요 — 문구는 클립보드에 복사돼 있어요');
+              return;
+            }
+            clipboardCopy(text, function (ok) { shareCopyResult(text, ok); });
+          });
+        } else {
+          setShareDone();
+          showToast('공유 창으로 보냈어요 ✓');
+        }
+        return;
+      } catch (err) { /* 아래 클립보드 복사로 대체 */ }
+    }
+    clipboardCopy(text, function (ok) { shareCopyResult(text, ok); });
+  }
+
   /* ───────── CSV 다운로드 ───────── */
   function csvCell(v) {
     if (v === null || v === undefined) return '';
@@ -2263,13 +2586,16 @@
 
   function buildCsv() {
     var p = buildPayload();
-    var cols = ['measured_at', 'room_light', 'device', 'night_mode', 'cct_measured', 'cct_R', 'cct_G', 'cct_B',
+    var cols = ['measured_at', 'room_light', 'device', 'night_mode', 'age_group', 'phone_hours', 'screen_mode', 'b_rg_ratio',
+      'cct_measured', 'cct_R', 'cct_G', 'cct_B',
       'image_id', 'image_name', 'axis_kind', 'from_color', 'to_color', 'status', 'lo', 'hi', 'ccp_avg', 'spread', 'unit'];
     var lines = [cols.join(',')];
     for (var i = 0; i < p.images.length; i++) {
       var im = p.images[i];
       lines.push([
         p.measuredAt, p.env.roomLight, p.env.device, p.env.nightMode,
+        p.ageGroup === null ? '' : p.ageGroup, p.phoneHours === null ? '' : p.phoneHours, p.screenMode === null ? '' : p.screenMode,
+        p.bRgRatio === null ? '' : p.bRgRatio,
         p.cct.measured, p.cct.R === null ? '' : p.cct.R, p.cct.G === null ? '' : p.cct.G, p.cct.B === null ? '' : p.cct.B,
         im.id, im.name, im.axisKind, im.from, im.to, im.status,
         im.first === null ? '' : im.first, im.second === null ? '' : im.second,
@@ -2322,6 +2648,8 @@
     rankState.errorMsg = '';
     setAbDisabled(false);
     setDirDisabled(false);
+    if (el.toast) el.toast.classList.remove('show');
+    window.clearTimeout(shareResetTimer);
     goStep(0);
     announce('처음 화면으로 돌아왔어요.');
   }
@@ -2352,17 +2680,32 @@
     });
   }
 
+  function updateSurveyProgress() {
+    if (!el.surveyProgress) return;
+    var n = 0;
+    for (var i = 0; i < SURVEY_KEYS.length; i++) if (state.survey[SURVEY_KEYS[i]]) n += 1;
+    if (n === SURVEY_KEYS.length) {
+      el.surveyProgress.textContent = '3/3 완료 ✓';
+      el.surveyProgress.classList.add('ok');
+    } else {
+      el.surveyProgress.textContent = (n > 0 ? n + '/3 선택 · ' : '탭 3번이면 끝 · ') + '안 해도 시작돼요';
+      el.surveyProgress.classList.remove('ok');
+    }
+  }
+
   function initChips() {
     var groups = document.querySelectorAll('.chips');
     Array.prototype.forEach.call(groups, function (group) {
       var key = group.getAttribute('data-group');
+      var isSurvey = SURVEY_KEYS.indexOf(key) >= 0;
       var buttons = group.querySelectorAll('.chip');
       Array.prototype.forEach.call(buttons, function (btn) {
-        if (key === 'room') btn.setAttribute('aria-pressed', btn.getAttribute('data-value') === state.env.room ? 'true' : 'false');
-        if (key === 'device') btn.setAttribute('aria-pressed', btn.getAttribute('data-value') === state.env.device ? 'true' : 'false');
-        if (key === 'night') btn.setAttribute('aria-pressed', btn.getAttribute('data-value') === state.env.night ? 'true' : 'false');
+        var value = btn.getAttribute('data-value');
+        if (key === 'room') btn.setAttribute('aria-pressed', value === state.env.room ? 'true' : 'false');
+        if (key === 'device') btn.setAttribute('aria-pressed', value === state.env.device ? 'true' : 'false');
+        if (key === 'night') btn.setAttribute('aria-pressed', value === state.env.night ? 'true' : 'false');
+        if (isSurvey) btn.setAttribute('aria-pressed', value === state.survey[key] ? 'true' : 'false');
         btn.addEventListener('click', function () {
-          var value = btn.getAttribute('data-value');
           if (key === 'room') {
             state.env.room = value;
             Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
@@ -2372,10 +2715,19 @@
           } else if (key === 'night') {
             state.env.night = value;
             Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+          } else if (isSurvey) {
+            /* 1탭 선택 · 같은 칩을 다시 누르면 선택 해제(안 해도 시작 가능) */
+            var off = (state.survey[key] === value);
+            state.survey[key] = off ? '' : value;
+            Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', (!off && b === btn) ? 'true' : 'false'); });
+            updateSurveyProgress();
+            announce((key === 'ageGroup' ? '연령대' : key === 'phoneHours' ? '스마트폰 사용 시간' : '화면 모드')
+              + (off ? ' 선택을 지웠어요.' : ' ' + value + ' 선택'));
           }
         });
       });
     });
+    updateSurveyProgress();
   }
 
   /* ════════════ 이벤트 연결 ════════════ */
@@ -2426,6 +2778,7 @@
   el.btnToResult.addEventListener('click', function () { cancelAutoAdvance(); goStep(3); });
 
   el.btnCopyJson.addEventListener('click', copyJson);
+  el.btnShare.addEventListener('click', doShare);
   el.btnCsv.addEventListener('click', downloadCsv);
   el.btnRestart.addEventListener('click', restartAll);
 
@@ -2457,6 +2810,7 @@
       return {
         step: state.step,
         env: { room: state.env.room, device: state.env.device, night: state.env.night },
+        survey: { ageGroup: state.survey.ageGroup, phoneHours: state.survey.phoneHours, screenMode: state.survey.screenMode },
         checks: { nightOff: state.checks.nightOff, brightness: state.checks.brightness, front: state.checks.front },
         cct: {
           measured: c.measured, skipped: c.skipped, blockIdx: c.blockIdx, busy: c.busy,
@@ -2478,6 +2832,9 @@
           return { id: it.id, name: it.name, tab: it.tab, axisKind: it.axisKind, min: it.min, max: it.max, round: r.round, lo: r.lo, hi: r.hi, done: r.done, skipped: r.skipped };
         }),
         gasEndpoint: GAS_ENDPOINT,
+        shareText: state.step === 3 ? buildShareText() : null,
+        toast: el.toast ? el.toast.textContent : '',
+        toastShown: el.toast ? el.toast.classList.contains('show') : false,
         rank: rankDebugSnapshot(),
         payload: state.step === 3 ? buildPayload() : null
       };

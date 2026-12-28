@@ -41,7 +41,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#111317">
 <title>내 눈의 색깔 경계 찾기 (CCP) · 호기심실험실</title>
-<meta name="description" content="드레스·운동화·손 위 알약의 색이 갈리는 경계(CCP)를 A vs B 6번 선택으로 찾고, 내 CCT(색 구분 민감도)와 함께 누적 분포 위에서 내 위치를 비교하는 시각 실험 도구. 1탭 설문 3칸(연령대·스마트폰 사용 시간·화면 모드)과 내 결과 공유하기 버튼 포함.">
+<meta name="description" content="드레스·운동화·손 위 알약의 색이 갈리는 경계(CCP)를 A vs B 4번 선택으로 찾고, 내 CCT(색 구분 민감도)와 함께 누적 분포 위에서 내 위치를 비교하는 시각 실험 도구. 약 1분이면 끝나요. 1탭 설문 3칸(연령대·스마트폰 사용 시간·화면 모드)과 내 결과 공유하기 버튼 포함.">
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -111,6 +111,11 @@
   .title .ver { font-size: 0.62em; font-weight: 700; color: #8fd3ff; letter-spacing: 0; }
   .guide { margin: 0 0 10px; font-size: 15.5px; line-height: 1.65; color: #c3c9d3; word-break: keep-all; }
   .guide b { color: #ffffff; }
+  .lead { margin: 0 0 10px; font-size: clamp(17px, 4.7vw, 19.5px); line-height: 1.5; font-weight: 800; letter-spacing: -0.01em; color: #ffffff; word-break: keep-all; }
+  .lead b { color: #8fd3ff; }
+  .time-badge { display: inline-block; margin: 2px 0 10px; padding: 8px 13px; border-radius: 12px; background: #10202b; border: 1px solid #2c5d8f; color: #cfeaff; font-size: 13.5px; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+  .time-badge b { color: #8fd3ff; font-weight: 800; }
+  .intro-note { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: #8b93a1; word-break: keep-all; }
   .intro-meta { margin: 0 0 20px; font-size: 13px; line-height: 1.6; color: #7f8896; word-break: keep-all; }
 
   .field { margin-bottom: 16px; }
@@ -143,6 +148,20 @@
   .check-hint { margin: 4px 2px 14px; font-size: 12.5px; color: #8b93a1; min-height: 18px; }
   .check-hint.ok { color: #6fdca3; }
 
+  /* 시작 전 3칸 진행 표시 · 시작 버튼 안내 (막혀 보이지 않도록) */
+  .start-guide {
+    margin: 0 0 10px; padding: 11px 13px; border-radius: 13px; border: 1px solid transparent;
+    font-size: 14.5px; font-weight: 800; line-height: 1.5; text-align: center; letter-spacing: -0.01em;
+    word-break: keep-all;
+  }
+  .start-guide.wait { background: #241a0a; border-color: #9c6714; color: #ffd166; }
+  .start-guide.alert { background: #2e1212; border-color: #c04141; color: #ffc2c2; }
+  .start-guide.ready { background: #10261b; border-color: #2f7a52; color: #8ef0bb; }
+  .btn-primary[aria-disabled="true"], .btn-ghost[aria-disabled="true"] { opacity: 0.45; }
+  .btn-primary.ready { background: #8fd3ff; color: #0b1118; box-shadow: 0 0 0 3px rgba(143, 211, 255, 0.35), 0 10px 26px rgba(143, 211, 255, 0.22); }
+  .btn-primary.ready:hover { background: #b4e4ff; }
+  .btn-ghost.ready { border-color: #3d6f55; color: #e9f5ee; }
+
   .btn-primary {
     display: flex; align-items: center; justify-content: center;
     width: 100%; min-height: 56px; padding: 8px 20px;
@@ -170,7 +189,7 @@
   /* ───────── 1단계: CCT (중립 회색 바탕) ───────── */
   .screen-cct {
     height: 100vh; height: 100dvh;
-    display: grid; grid-template-rows: auto 1fr auto;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
     background: var(--trial-bg);
     user-select: none; -webkit-user-select: none;
   }
@@ -184,8 +203,8 @@
     color: rgba(255, 255, 255, 0.9);
     font-variant-numeric: tabular-nums;
   }
-  .trial-stage { display: flex; align-items: center; justify-content: center; min-height: 0; padding: 12px 0; }
-  .plate { flex: none; width: min(320px, 84vw, 56dvh); height: min(320px, 84vw, 56dvh); background: #606060; border-radius: 0; }
+  .trial-stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; padding: 10px 0; }
+  .plate { flex: none; width: min(320px, 84vw, 56dvh); height: min(320px, 84vw, 56dvh); max-width: 100%; max-height: 100%; aspect-ratio: 1 / 1; background: #606060; border-radius: 0; }
   .trial-foot { width: 100%; max-width: 420px; margin: 0 auto; padding: 0 22px calc(16px + env(safe-area-inset-bottom)); }
   .question {
     margin: 0 0 12px; text-align: center;
@@ -231,6 +250,7 @@
   /* ───────── 2단계: 이미지별 A vs B 경계 ───────── */
   .step-head { padding: 2px 4px 14px; }
   .step-title { margin: 0 0 8px; font-size: clamp(22px, 5.8vw, 28px); font-weight: 800; letter-spacing: -0.025em; color: #f7f8fa; word-break: keep-all; }
+  .step-action { margin: 0 0 6px; font-size: clamp(15px, 4.1vw, 16.5px); line-height: 1.55; font-weight: 700; color: #f3f5f7; word-break: keep-all; }
   .step-sub { margin: 0; font-size: 13px; line-height: 1.6; color: #8b93a1; word-break: keep-all; }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
@@ -277,6 +297,11 @@
     background: #14201a; border: 1px solid #3d6f55;
     font-size: 13px; line-height: 1.5; color: #e9f5ee; word-break: keep-all;
   }
+  .ab-tip {
+    margin: 0 0 10px; padding: 11px 12px; border-radius: 12px;
+    background: #3a2a00; border: 1px solid #b58a1e;
+    font-size: 14.5px; font-weight: 800; line-height: 1.5; color: #ffd166; text-align: center; word-break: keep-all;
+  }
 
   .ab-stage { display: flex; justify-content: center; align-items: center; background: #0c0e11; border-radius: 14px; padding: 8px; overflow: hidden; }
   #ab-canvas { max-width: 100%; max-height: min(42vh, 400px); width: auto; height: auto; border-radius: 8px; background: #000; }
@@ -310,6 +335,17 @@
   .step2-foot .btn-ghost { width: auto; padding: 0 22px; min-height: 48px; }
 
   /* ───────── 3단계: 결과 ───────── */
+  .summary-card {
+    padding: 18px 16px; margin-bottom: 12px;
+    border-color: rgba(143, 211, 255, 0.45);
+    background: linear-gradient(180deg, #15222d 0%, #181b20 100%);
+  }
+  .summary-card .card-title { margin-bottom: 8px; color: #8fd3ff; }
+  .summary-main { margin: 0; font-size: clamp(18px, 4.9vw, 21px); line-height: 1.5; font-weight: 800; letter-spacing: -0.01em; color: #ffffff; word-break: keep-all; }
+  .summary-main b { color: #8fd3ff; }
+  .summary-cct { margin: 10px 0 0; font-size: 14px; line-height: 1.55; font-weight: 600; color: #dfe4ea; word-break: keep-all; }
+  .summary-cct b { color: #46d98b; }
+  .summary-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: #8b93a1; word-break: keep-all; font-variant-numeric: tabular-nums; }
   .env-card, .cct-card, .ccp-card, .memo-card { padding: 16px; margin-bottom: 12px; }
   .card-title { margin: 0 0 12px; font-size: 16px; font-weight: 800; color: #eef1f5; letter-spacing: -0.01em; }
   .badges { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -447,7 +483,18 @@
   .survey-field .field-head { margin-bottom: 4px; }
   .survey-sub { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: #8b93a1; word-break: keep-all; }
   .survey-sub b { color: #dfe4ea; }
-  .survey-q { margin-bottom: 10px; }
+  .survey-status {
+    margin: 0 0 10px; padding: 9px 11px; border-radius: 11px; border: 1px solid #9c6714; background: #241a0a;
+    font-size: 13.5px; font-weight: 800; line-height: 1.5; color: #ffd166; word-break: keep-all; letter-spacing: -0.01em;
+  }
+  .survey-status.ok { background: #10261b; border-color: #2f7a52; color: #8ef0bb; }
+  .survey-q { margin-bottom: 10px; padding: 8px 8px 2px; border-radius: 14px; border: 2px solid transparent; transition: border-color 0.15s ease, background-color 0.15s ease; }
+  .survey-q.need { border-color: #ff9d2e; background: #2a1c08; }
+  .survey-q.flash { animation: surveyNeedPulse 1.05s ease-out 3; }
+  @keyframes surveyNeedPulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 157, 46, 0.85); }
+    100% { box-shadow: 0 0 0 14px rgba(255, 157, 46, 0); }
+  }
   .survey-label { display: block; margin: 0 0 6px 2px; font-size: 12.5px; font-weight: 700; color: #99a1af; }
   .chips-survey { gap: 6px; }
   .chips-survey .chip { min-height: 38px; padding: 0 11px; font-size: 13.5px; }
@@ -520,16 +567,19 @@
   <div class="wrap">
     <p class="eyebrow">호기심실험실 · 시각 실험</p>
     <h1 class="title" id="intro-title">내 눈의 색깔 경계 찾기 <span class="ver">(CCP)</span></h1>
-    <p class="guide">이 도구는 의학적 진단이 아니라 <b>개인별 CCT(색 구분 민감도) ↔ CCP(색이 뒤집히는 경계)</b> 짝 데이터를 모으는 실험용 도구입니다.</p>
-    <p class="intro-meta">내 정보 3칸(5초) → 1단계 CCT 측정(약 1분) → 2단계 이미지 3장 A vs B(각 6번) → 3단계 결과 요약 &amp; ‘다른 사람들 중 나는 여기쯤?’ 누적 비교</p>
+    <p class="lead">내 눈의 색깔 경계점(CCP)과 색 구분 민감도(CCT)를 <b>약 1분</b> 만에 숫자로 확인합니다.</p>
+    <p class="time-badge" id="intro-time"><b>예상 소요 시간: 약 1분</b> · 클릭 45번 안팎 (색 구분 3축 + 사진 3장)</p>
+    <p class="intro-note">의학적 진단이 아닌 실험용 도구입니다 — 개인별 CCT ↔ CCP 짝 데이터를 모아요. 이름·연락처는 받지 않습니다.</p>
+    <p class="intro-meta">진행: 위 3칸 선택(5초) → 1단계 CCT 3축 → 2단계 사진 3장 A vs B(각 4번) → 3단계 결과 한 줄 요약 &amp; 누적 비교</p>
 
     <div class="field survey-field" id="survey-block">
       <div class="field-head">
-        <span class="field-label">내 정보 3칸</span>
-        <span class="field-opt survey-progress" id="survey-progress">탭 3번이면 끝 · 안 해도 시작돼요</span>
+        <span class="field-label">시작 전 3가지 (필수 · 5초)</span>
+        <span class="field-opt survey-progress" id="survey-progress">0/3</span>
       </div>
+      <p class="survey-status" id="survey-status" role="status" aria-live="polite">위 3가지를 고르면 시작돼요 (0/3 완료 · 남은 항목: 연령대, 폰 시간, 화면 모드)</p>
       <p class="survey-sub">통계에 쓸 <b>익명 3칸</b> 질문이에요. 아래에서 <b>한 번씩만</b> 눌러 주세요 (5초).</p>
-      <div class="survey-q">
+      <div class="survey-q" data-survey="ageGroup">
         <span class="survey-label" id="label-age">① 연령대</span>
         <div class="chips chips-survey" data-group="ageGroup" role="group" aria-labelledby="label-age">
           <button type="button" class="chip" data-value="10대">10대</button>
@@ -540,7 +590,7 @@
           <button type="button" class="chip" data-value="60대+">60대+</button>
         </div>
       </div>
-      <div class="survey-q">
+      <div class="survey-q" data-survey="phoneHours">
         <span class="survey-label" id="label-hours">② 하루 스마트폰 사용 시간</span>
         <div class="chips chips-survey" data-group="phoneHours" role="group" aria-labelledby="label-hours">
           <button type="button" class="chip" data-value="2시간 미만">2시간 미만</button>
@@ -549,7 +599,7 @@
           <button type="button" class="chip" data-value="6시간+">6시간+</button>
         </div>
       </div>
-      <div class="survey-q">
+      <div class="survey-q" data-survey="screenMode">
         <span class="survey-label" id="label-mode">③ 지금 화면 모드</span>
         <div class="chips chips-survey" data-group="screenMode" role="group" aria-labelledby="label-mode">
           <button type="button" class="chip" data-value="주간 모드(밝음)">주간 모드(밝음)</button>
@@ -560,7 +610,7 @@
     </div>
 
     <div class="field">
-      <div class="field-head"><span class="field-label">측정 전 체크리스트</span><span class="field-opt">3가지 모두 확인</span></div>
+      <div class="field-head"><span class="field-label">측정 전 체크리스트</span><span class="field-opt">권장 · 시작에 필요 없음</span></div>
       <div class="checklist" id="checklist">
         <label class="check-item"><input type="checkbox" data-check="nightOff"><span>야간 모드·블루라이트 차단을 꺼 두었어요</span></label>
         <label class="check-item"><input type="checkbox" data-check="brightness"><span>화면 밝기를 일정하게 유지했어요</span></label>
@@ -595,10 +645,11 @@
       </div>
     </div>
 
-    <p class="check-hint" id="check-hint">체크리스트 3가지를 모두 확인하면 시작할 수 있어요.</p>
+    <p class="check-hint" id="check-hint">눌러 두면 측정 기록에 함께 저장돼요 — 비워 두어도 시작할 수 있어요.</p>
+    <p class="start-guide wait" id="start-guide" role="status" aria-live="polite">위 3가지를 고르면 시작돼요 (0/3 완료 · 남은 항목: 연령대, 폰 시간, 화면 모드)</p>
     <div class="actions">
-      <button type="button" class="btn-primary" id="btn-start-cct" disabled>CCT 측정부터 시작하기 (권장)</button>
-      <button type="button" class="btn-ghost" id="btn-skip-cct" disabled>CCT 건너뛰고 바로 이미지 테스트</button>
+      <button type="button" class="btn-primary" id="btn-start-cct" aria-disabled="true">CCT 측정부터 시작하기 (권장)</button>
+      <button type="button" class="btn-ghost" id="btn-skip-cct" aria-disabled="true">CCT 건너뛰고 바로 이미지 테스트</button>
     </div>
     <p class="footnote">화면 밝기·색온도(야간 모드)에 따라 수치가 달라질 수 있습니다. 이름·연락처 같은 개인 정보는 저장하지 않으며, 연령대·스마트폰 사용 시간·화면 모드 3칸은 익명 통계로만 씁니다.</p>
   </div>
@@ -607,7 +658,7 @@
 <!-- ═════════ 1단계: CCT 민감도 측정 ═════════ -->
 <section id="screen-1" class="screen screen-cct" hidden aria-label="CCT 민감도 측정">
   <header class="trial-head">
-    <div class="segbar" id="segbar" role="progressbar" aria-label="CCT 진행" aria-valuemin="0" aria-valuemax="54" aria-valuenow="0">
+    <div class="segbar" id="segbar" role="progressbar" aria-label="CCT 진행" aria-valuemin="0" aria-valuemax="33" aria-valuenow="0">
       <span class="seg"><i id="seg-0"></i></span>
       <span class="seg"><i id="seg-1"></i></span>
       <span class="seg"><i id="seg-2"></i></span>
@@ -639,7 +690,8 @@
     <header class="step-head">
       <p class="eyebrow">2단계 · 이미지별 색깔 경계(CCP)</p>
       <h1 class="step-title" id="step2-title">A vs B로 색이 뒤집히는 경계를 찾아보세요</h1>
-      <p class="step-sub">사진 1장을 보여 주면 둘 중 어느 색으로 보이는지 6번 고릅니다. 고를 때마다 0.2초 중립 회색 화면으로 잔상을 끊고, 하는 동안에는 조절 숫자를 보여 주지 않습니다.</p>
+      <p class="step-action">사진이 나오면 A · B 중 더 가까워 보이는 색을 누르세요 — 사진 3장, 각 4번(총 12번).</p>
+      <p class="step-sub">고를 때마다 0.2초 중립 회색 화면으로 잔상을 끊고, 하는 동안에는 조절 숫자를 보여 주지 않습니다. 경계 수치는 끝나면 결과 화면에서 공개됩니다.</p>
     </header>
 
     <div class="tabs" id="img-tabs" role="tablist" aria-label="테스트 이미지 고르기"></div>
@@ -661,6 +713,7 @@
       </div>
 
       <p class="ab-notice" id="ab-notice" hidden></p>
+      <p class="ab-tip" id="ab-tip" hidden>손 색 말고, 알약 색만 보고 골라 주세요</p>
 
       <div class="ab-stage" id="ab-stage">
         <canvas id="ab-canvas" width="424" height="520" role="img" aria-label="판단할 테스트 이미지 1장"></canvas>
@@ -701,9 +754,11 @@
   <div class="wrap">
     <header class="step-head">
       <p class="eyebrow">3단계 · 결과 요약 &amp; 데이터 저장</p>
-      <h1 class="step-title" id="step3-title">CCT ↔ CCP 짝 결과</h1>
+      <h1 class="step-title" id="step3-title">내 눈의 색깔 경계 — 결과 요약</h1>
       <p class="step-sub" id="res-meta"></p>
     </header>
+
+    <section class="card summary-card" id="res-summary" aria-label="내 눈 요약 — 한 줄 결론"></section>
 
     <section class="card share-card" id="res-share" aria-label="내 결과 공유하기">
       <h2 class="card-title">친구에게 내 결과 공유하기</h2>
@@ -716,7 +771,7 @@
     <section class="card cct-card" id="res-cct" aria-label="CCT 수치"></section>
 
     <section class="card ccp-card" aria-label="이미지별 실측 CCP">
-      <h2 class="card-title">이미지별 색깔 경계 (실측 CCP · A vs B 6회)</h2>
+      <h2 class="card-title">이미지별 색깔 경계 (실측 CCP · A vs B 4회)</h2>
       <div class="table-wrap ccp-table-wrap">
         <table class="ccp-table">
           <thead>
@@ -734,7 +789,7 @@
         </table>
       </div>
       <div class="ccp-cards" id="res-cards" aria-label="이미지별 실측 CCP (모바일 요약)"></div>
-      <p class="unit-note">단위: 채널 오프셋(0~255) · A vs B를 6번 이진 탐색해 좁힌 마지막 구간이 [lo, hi]이고, 그 가운데값(lo+hi)/2 = 추정 CCP 경계입니다. 범위 폭 = hi−lo (작을수록 촘촘). 이미지마다 조절 축과 범위가 달라 값은 같은 이미지끼리 비교합니다.</p>
+      <p class="unit-note">단위: 채널 오프셋(0~255) · A vs B를 4번 이진 탐색해 좁힌 마지막 구간이 [lo, hi]이고, 그 가운데값(lo+hi)/2 = 추정 CCP 경계입니다. 범위 폭 = hi−lo (작을수록 촘촘). 이미지마다 조절 축과 범위가 달라 값은 같은 이미지끼리 비교합니다.</p>
     </section>
 
     <!-- ═════════ 누적 비교: 다른 사람들 중에서 나는 여기쯤? ═════════ -->
@@ -864,7 +919,7 @@
 
   var BLANK_MS = 200;      /* 클릭 직후 중립 회색 화면 유지 시간 (CCT · A vs B) */
   var COPY_MS = 2400;
-  var AB_ROUNDS = 6;       /* A vs B 이진 탐색 횟수 */
+  var AB_ROUNDS = 4;       /* A vs B 이진 탐색 횟수 — 빠른 모드 (3장 × 4번 = 12문항) */
   var ADVANCE_MS = 1200;   /* 이미지 완료 후 다음 이미지로 자동 이동까지 기다리는 시간 */
   var SHARE_URL = 'https://curiolabkr.tistory.com/5';
   var SURVEY_KEYS = ['ageGroup', 'phoneHours', 'screenMode'];
@@ -872,15 +927,17 @@
   var PHONE_HOURS = ['2시간 미만', '2~4시간', '4~6시간', '6시간+'];
   var SCREEN_MODES = ['주간 모드(밝음)', '야간/블루라이트 차단', '모름'];
 
-  /* ───────── CCT (내 눈의 색 구분력 측정기 (CCT) 알고리즘 그대로) ───────── */
+  /* ───────── CCT — 빠른 모드(3축 × 최대 11문항 = 33문항) ─────────
+     시뮬레이션(2026-12-29): 시작 35·최대 11문항·반전 4회 정지 → 축당 10~11클릭,
+     추정 오차 평균 2.4(기존 18/6 시작 45: 2.7)로 비슷하면서 클릭은 1/3로 줄었다. */
   var BASE = 128;
   var LUM_NOISE = 24;
-  var START_SAT = 45;
+  var START_SAT = 35;
   var MIN_SAT = 1;
   var MAX_SAT = 70;
   var STEP_SIZES = [10, 6, 4, 2, 1];
-  var MAX_TRIALS = 18;
-  var REVERSALS_TO_STOP = 6;
+  var MAX_TRIALS = 11;
+  var REVERSALS_TO_STOP = 4;
   var LAPSE_RETRY_MIN_SAT = 20;     /* 고대비 구간: 첫 오답은 같은 난이도에서 1회 재확인 */
   var HIGH_CONTRAST_SAT = 25;       /* 고대비 구간 하강: 보폭이 줄어 있어도 초기 보폭 유지 */
   var HIGH_CONTRAST_MIN_STEP = STEP_SIZES[0];
@@ -898,24 +955,24 @@
   var KEY_DIR = { ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left' };
 
   /* ───────── 테스트 이미지 3종 (내장 JPEG · 채널 이동 함수 그대로) ─────────
-     드레스는 실측에서 A vs B 6회가 모두 B(흰/금)로 하한 -60에 닿았으므로 -120까지 확장.
-     A vs B 6회 이진 탐색 후 최종 구간 폭: 드레스 220/64 ≈ 3.4 · 운동화 140/64 ≈ 2.2 · 알약 195/64 ≈ 3.0 */
+     드레스는 실측에서 A vs B가 모두 B(흰/금)로 하한 -60에 닿았으므로 -120까지 확장.
+     A vs B 4회 이진 탐색 후 최종 구간 폭: 드레스 220/16 = 13.8 · 운동화 140/16 = 8.8 · 알약 195/16 ≈ 12.2 */
   var IMAGES = [
     {
       id: 'dress', tab: '1) 드레스', name: '드레스',
-      from: '파/검', to: '흰/금',
+      from: '파/검', to: '흰/금', sumFrom: '파/검', sumTo: '흰/금',
       axisKind: 'RG', axisLabel: '빨강·초록(R·G) 동시 이동', min: -120, max: 100,
       src: './ccp_img_dress.jpg'
     },
     {
       id: 'shoe', tab: '2) 운동화', name: '운동화',
-      from: '민트·회색', to: '핑크·흰색',
+      from: '민트·회색', to: '핑크·흰색', sumFrom: '민트·회색', sumTo: '핑크·흰색',
       axisKind: 'R', axisLabel: '빨강(R) 채널 이동', min: -60, max: 80,
       src: './ccp_img_shoe.jpg'
     },
     {
       id: 'hand', tab: '3) 손 위 알약', name: '손 위 알약',
-      from: '노란 손·회색 알약', to: '회색 손·파란 알약',
+      from: '노란 손·회색 알약', to: '회색 손·파란 알약', sumFrom: '회색 알약', sumTo: '파란 알약',
       axisKind: 'B', axisLabel: '파랑(B) 채널 이동', min: -60, max: 135,
       src: './ccp_img_hand.jpg'
     }
@@ -964,6 +1021,7 @@
     segFills: [$('seg-0'), $('seg-1'), $('seg-2')],
     cctProgress: $('cct-progress'),
     plate: $('plate'),
+    trialStage: document.querySelector('.trial-stage'),
     dirBtns: document.querySelectorAll('.dir-btn'),
     btnCctExit: $('btn-cct-exit'),
     blank: $('blank'),
@@ -978,6 +1036,7 @@
     roundTag: $('round-tag'),
     roundMsg: $('round-msg'),
     abNotice: $('ab-notice'),
+    abTip: $('ab-tip'),
     abStage: $('ab-stage'),
     abCanvas: $('ab-canvas'),
     abButtons: $('ab-buttons'),
@@ -1006,6 +1065,9 @@
     fallbackMsg: $('fallback-msg'),
     fallbackText: $('fallback-text'),
     surveyProgress: $('survey-progress'),
+    surveyStatus: $('survey-status'),
+    startGuide: $('start-guide'),
+    resSummary: $('res-summary'),
     sharePreview: $('share-preview'),
     shareNote: $('share-note'),
     btnShare: $('btn-share'),
@@ -1222,13 +1284,31 @@
     for (var i = 0; i < el.dirBtns.length; i++) el.dirBtns[i].disabled = flag;
   }
 
+  /* CCT 점무늬 판 크기를 남은 영역(헤더·아래 문구 사이) 안에 꼭 맞춘다.
+     작은 폰(360×640 등)에서 판이 아래 ‘C의 트인 방향’ 문구을 덮지 않도록 JS로 실측 계산. */
+  function fitPlate() {
+    if (!el.trialStage || !el.plate) return 0;
+    var cs = window.getComputedStyle(el.trialStage);
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var availH = el.trialStage.clientHeight - padY;
+    var availW = el.trialStage.clientWidth - padX;
+    var size = Math.floor(Math.max(0, Math.min(320, availW, availH)));
+    if (size > 0) {
+      el.plate.style.width = size + 'px';
+      el.plate.style.height = size + 'px';
+    }
+    return size;
+  }
+
   function presentCctTrial() {
     var c = state.cct;
     if (state.step !== 1) return;
     if (c.blockIdx >= 3) { finishCct(); return; }
     var b = c.blocks[c.blockIdx];
     var dir = pickDir();
-    var S = el.plate.clientWidth || 320;
+    var fitted = fitPlate();
+    var S = fitted || el.plate.clientWidth || 320;
     var pattern = makePattern(S, b.axis, dir, 1);
     c.trial = { axis: b.axis, sat: b.sat, dir: dir, pattern: pattern, trialNo: b.trials.length + 1 };
     updateCctHeader();
@@ -1370,7 +1450,7 @@
     if (n === 3) enterStep3();
   }
 
-  /* ════════════ 2단계: A vs B (1장씩 6회 이진 탐색 · 200ms 중립 회색) ════════════ */
+  /* ════════════ 2단계: A vs B (1장씩 4회 이진 탐색 · 200ms 중립 회색) ════════════ */
   var imgCache = {};
   var imgFail = {};
 
@@ -1460,7 +1540,10 @@
 
     el.imgTitle.textContent = item.tab;
     el.imgGoal.textContent = '원래 색 ' + item.from + ' → 목표 색 ' + item.to;
-    el.imgAxis.textContent = '조절 축: ' + item.axisLabel + ' · 1장씩 6번 이진 탐색 · 클릭 직후 0.2초 중립 회색으로 잔상을 끊습니다 (조절 숫자는 결과에서 공개)';
+    el.imgAxis.textContent = '조절 축: ' + item.axisLabel + ' · 1장씩 ' + AB_ROUNDS + '번 이진 탐색 · 클릭 직후 0.2초 중립 회색으로 잔상을 끊습니다 (조절 숫자는 결과에서 공개)';
+
+    /* 손 위 알약: 손 색 말고 알약 색만 보고 고르도록 안내 (선택 중에만 표시) */
+    el.abTip.hidden = !(item.id === 'hand' && !rec.done);
 
     el.abALab.textContent = item.from;
     el.abBLab.textContent = item.to;
@@ -1481,7 +1564,7 @@
       if (advTimer) next = '<span class="round-next">잠시 후 다음 이미지로 자동으로 넘어갑니다… ([이 이미지 다시 하기]로 다시 잴 수 있어요)</span>';
       else if (last) next = '<span class="round-next">아래 [결과 보기 →]를 눌러 결과와 누적 분포를 확인하세요.</span>';
       else next = '<span class="round-next">아래 [다음 이미지 →]를 눌러 계속하세요.</span>';
-      el.roundMsg.innerHTML = '<b>' + item.name + '</b> 6번 선택을 마쳤어요. 경계 범위가 좁혀졌어요. 실측 CCP는 <b>결과 화면</b>에서 공개됩니다.' + next;
+      el.roundMsg.innerHTML = '<b>' + item.name + '</b> ' + AB_ROUNDS + '번 선택을 마쳤어요. 경계 범위가 좁혀졌어요. 실측 CCP는 <b>결과 화면</b>에서 공개됩니다.' + next;
     } else {
       el.roundTag.textContent = 'A vs B · ' + Math.min(rec.round + 1, AB_ROUNDS) + '번째 / ' + AB_ROUNDS;
       el.roundMsg.innerHTML = '지금 사진은 <b>‘' + item.from + '’</b> 쪽인가요, <b>‘' + item.to + '’</b> 쪽인가요? 아래 <b>A · B</b> 버튼으로 고르세요.';
@@ -1565,7 +1648,7 @@
         r.done = true;
         r.skipped = false;
         scheduleAutoAdvance();
-        announce(it.name + ' A vs B 6회 선택 완료');
+        announce(it.name + ' A vs B ' + AB_ROUNDS + '회 선택 완료');
       }
       renderTabs();
       updateMeasureUI();
@@ -1664,7 +1747,7 @@
       checklist: { nightModeOff: state.checks.nightOff, brightnessFixed: state.checks.brightness, frontView: state.checks.front },
       cct: cctOut,
       unit: 'channel-offset(0-255)',
-      method: 'A vs B binary search · 6 rounds per image · 200ms neutral gray between choices',
+      method: 'A vs B binary search · ' + AB_ROUNDS + ' rounds per image · 200ms neutral gray between choices',
       images: computeRecordSummary(),
       memo: 'CCT→CCP 자동 변환 공식 미확정. 실측 짝 데이터 축적용.'
     };
@@ -2391,12 +2474,79 @@
     };
   }
 
+  /* 이름 뒤에 알맞은 조사(은/는) 붙이기 — ‘손 위 알약은’ */
+  function withTopicJosa(name) {
+    var ch = name.charCodeAt(name.length - 1);
+    var hasBatchim = (ch >= 0xAC00 && ch <= 0xD7A3) && ((ch - 0xAC00) % 28) > 0;
+    return name + (hasBatchim ? '은' : '는');
+  }
+
+  /* ════════════ 3단계: 한 줄 결론(두괄식) 요약 카드 ════════════
+     CCP 경계(lo~hi 가운데값)가 0보다 낮으면 원본(0)은 목표 색 쪽, 높으면 원래 색 쪽으로 보인다. */
+  function renderSummaryCard() {
+    var box = el.resSummary;
+    if (!box) return;
+    var rows = computeRecordSummary();
+    var parts = [], ccpParts = [], measured = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var meta = IMAGES[i];
+      if (r.status === 'measured') {
+        measured += 1;
+        var v = r.ccpAvg;
+        var side;
+        if (v < 0) side = meta.sumTo;
+        else if (v > 0) side = meta.sumFrom;
+        else side = meta.sumFrom + '·' + meta.sumTo + ' 경계';
+        parts.push(withTopicJosa(r.name) + ' <b>' + side + '</b> 쪽');
+        ccpParts.push(r.name + ' ' + fmtSigned(v));
+      } else {
+        parts.push(withTopicJosa(r.name) + ' <b>건너뜀</b>');
+      }
+    }
+    var main = measured
+      ? parts.join(', ') + '으로 보여요.'
+      : '사진 3장을 모두 건너뛰어 경계 결론이 없어요. 다시 하면 이 자리에 한 줄 결론이 나옵니다.';
+
+    var c = state.cct;
+    var cctLine;
+    if (c.measured && c.results) {
+      var nums = [], best = null;
+      for (var k = 0; k < 3; k++) {
+        var rr = c.results[k];
+        nums.push(rr.key + ' ' + rr.threshold.toFixed(1));
+        if (!best || rr.threshold < best.v) best = { v: rr.threshold };
+      }
+      var tie = [];
+      for (var m = 0; m < 3; m++) {
+        if (c.results[m].threshold === best.v) tie.push(c.results[m].key + '(' + c.results[m].name + ')');
+      }
+      cctLine = '색 구분력(CCT)은 ' + nums.join(' · ') + ' — <b>' + tie.join('·') + '</b>이 가장 민감해요. (숫자가 작을수록 민감)';
+    } else {
+      var man = [];
+      ['R', 'G', 'B'].forEach(function (k) {
+        var n = numOrNull(c.manual[k]);
+        if (n !== null) man.push(k + ' ' + n);
+      });
+      cctLine = man.length
+        ? 'CCT는 건너뛰고 직접 입력값(' + man.join(' · ') + ')을 기준으로 표시해요.'
+        : 'CCT는 건너뛰었어요 — 사진 3장 결과만 보여요.';
+    }
+
+    var h = '<h2 class="card-title">내 눈 요약 · 한 줄 결론</h2>'
+      + '<p class="summary-main">' + main + '</p>'
+      + '<p class="summary-cct">' + cctLine + '</p>';
+    if (ccpParts.length) h += '<p class="summary-note">경계점(CCP): ' + ccpParts.join(' · ') + ' (0보다 낮으면 원본 사진에서 목표 색 쪽)</p>';
+    box.innerHTML = h;
+  }
+
   function enterStep3() {
     state.finishedAt = new Date();
     var started = state.startedAt || state.finishedAt;
     var secs = Math.max(1, Math.round((state.finishedAt.getTime() - started.getTime()) / 1000));
     var mins = Math.floor(secs / 60), rem = secs % 60;
     el.resMeta.textContent = '측정 시각 ' + stamp(state.finishedAt) + ' · 총 소요 ' + (mins > 0 ? mins + '분 ' + rem + '초' : secs + '초');
+    renderSummaryCard();
     renderEnvCard();
     renderCctCard();
     renderTable();
@@ -2676,6 +2826,8 @@
     state.active = 0;
     state.notice = '';
     state.sent = false;
+    needFocus = null;
+    clearSurveyNeed();
     rankState.seq += 1;
     rankState.postState = 'off';
     rankState.source = 'sample';
@@ -2686,21 +2838,81 @@
     if (el.toast) el.toast.classList.remove('show');
     window.clearTimeout(shareResetTimer);
     goStep(0);
+    updateStartButtons();
     announce('처음 화면으로 돌아왔어요.');
   }
 
-  /* ════════════ 0단계: 체크리스트·환경 칩 ════════════ */
+  /* ════════════ 0단계: 시작 전 3칸 · 체크리스트 · 환경 칩 ════════════ */
+  var SURVEY_SHORT = { ageGroup: '연령대', phoneHours: '폰 시간', screenMode: '화면 모드' };
+  var SURVEY_FULL = { ageGroup: '연령대', phoneHours: '스마트폰 사용 시간', screenMode: '화면 모드' };
+  var needFocus = null;   /* 시작 버튼을 눌렀을 때 강조 중인 미선택 항목 */
+
+  function missingSurveyKeys() {
+    var out = [];
+    for (var i = 0; i < SURVEY_KEYS.length; i++) if (!state.survey[SURVEY_KEYS[i]]) out.push(SURVEY_KEYS[i]);
+    return out;
+  }
+
+  function surveyStatusText() {
+    var miss = missingSurveyKeys();
+    if (!miss.length) return '준비 완료! 이제 약 1분 검사를 시작할 수 있어요 (3/3)';
+    var rem = [];
+    for (var i = 0; i < miss.length; i++) rem.push(SURVEY_SHORT[miss[i]]);
+    return '위 3가지를 고르면 시작돼요 (' + (3 - miss.length) + '/3 완료 · 남은 항목: ' + rem.join(', ') + ')';
+  }
+
+  function clearSurveyNeed() {
+    var qs = document.querySelectorAll('.survey-q');
+    for (var i = 0; i < qs.length; i++) qs[i].classList.remove('need', 'flash');
+  }
+
+  /* 3칸이 다 골라졌을 때만 시작 가능. 버튼은 진짜 disabled로 막지 않고(aria-disabled + 흐린 스타일)
+     눌리면 첫 미선택 항목으로 스크롤·강조·안내한다. */
   function updateStartButtons() {
-    var all = state.checks.nightOff && state.checks.brightness && state.checks.front;
-    el.btnStartCct.disabled = !all;
-    el.btnSkipCct.disabled = !all;
-    if (all) {
-      el.checkHint.textContent = '준비됐어요 — 아래 버튼으로 시작하세요.';
-      el.checkHint.classList.add('ok');
-    } else {
-      el.checkHint.textContent = '체크리스트 3가지를 모두 확인하면 시작할 수 있어요.';
-      el.checkHint.classList.remove('ok');
+    var miss = missingSurveyKeys();
+    var ready = miss.length === 0;
+    el.btnStartCct.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    el.btnSkipCct.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    el.btnStartCct.classList.toggle('ready', ready);
+    el.btnSkipCct.classList.toggle('ready', ready);
+
+    var status = surveyStatusText();
+    var msg = status, guideCls = ready ? 'ready' : 'wait';
+    if (!ready && needFocus && !state.survey[needFocus]) {
+      msg = '먼저 "' + SURVEY_FULL[needFocus] + '"를 선택해 주세요!';
+      guideCls = 'alert';
     }
+    el.startGuide.textContent = msg;
+    el.startGuide.className = 'start-guide ' + guideCls;
+    el.surveyStatus.textContent = status;
+    el.surveyStatus.className = 'survey-status' + (ready ? ' ok' : '');
+
+    el.surveyProgress.textContent = (3 - miss.length) + '/3';
+    el.surveyProgress.classList.toggle('ok', ready);
+
+    var checksAll = state.checks.nightOff && state.checks.brightness && state.checks.front;
+    el.checkHint.textContent = checksAll
+      ? '체크리스트 3가지를 모두 확인했어요 ✓ (기록에 함께 저장됩니다)'
+      : '권장 확인이에요 — 눌러 두면 기록에 함께 저장돼요. 비워 두어도 시작됩니다.';
+    el.checkHint.classList.toggle('ok', checksAll);
+  }
+
+  function guideToMissing() {
+    var miss = missingSurveyKeys();
+    if (!miss.length) { needFocus = null; clearSurveyNeed(); return true; }
+    needFocus = miss[0];
+    updateStartButtons();
+    var q = document.querySelector('.survey-q[data-survey="' + needFocus + '"]');
+    if (q) {
+      clearSurveyNeed();
+      q.classList.add('need');
+      void q.offsetWidth;
+      q.classList.add('flash');
+      try { q.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (err) { q.scrollIntoView(); }
+    }
+    announce('먼저 "' + SURVEY_FULL[needFocus] + '"를 선택해 주세요.');
+    return false;
   }
 
   function initChecklist() {
@@ -2713,19 +2925,6 @@
         updateStartButtons();
       });
     });
-  }
-
-  function updateSurveyProgress() {
-    if (!el.surveyProgress) return;
-    var n = 0;
-    for (var i = 0; i < SURVEY_KEYS.length; i++) if (state.survey[SURVEY_KEYS[i]]) n += 1;
-    if (n === SURVEY_KEYS.length) {
-      el.surveyProgress.textContent = '3/3 완료 ✓';
-      el.surveyProgress.classList.add('ok');
-    } else {
-      el.surveyProgress.textContent = (n > 0 ? n + '/3 선택 · ' : '탭 3번이면 끝 · ') + '안 해도 시작돼요';
-      el.surveyProgress.classList.remove('ok');
-    }
   }
 
   function initChips() {
@@ -2751,23 +2950,26 @@
             state.env.night = value;
             Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
           } else if (isSurvey) {
-            /* 1탭 선택 · 같은 칩을 다시 누르면 선택 해제(안 해도 시작 가능) */
-            var off = (state.survey[key] === value);
-            state.survey[key] = off ? '' : value;
-            Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', (!off && b === btn) ? 'true' : 'false'); });
-            updateSurveyProgress();
-            announce((key === 'ageGroup' ? '연령대' : key === 'phoneHours' ? '스마트폰 사용 시간' : '화면 모드')
-              + (off ? ' 선택을 지웠어요.' : ' ' + value + ' 선택'));
+            /* 1탭 선택(필수) — 같은 칩을 다시 눌러도 선택이 풀리지 않는다(실수로 풀려 막히지 않게) */
+            state.survey[key] = value;
+            Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+            if (needFocus === key) { needFocus = null; clearSurveyNeed(); }
+            updateStartButtons();
+            announce((key === 'ageGroup' ? '연령대' : key === 'phoneHours' ? '스마트폰 사용 시간' : '화면 모드') + ' ' + value + ' 선택');
           }
         });
       });
     });
-    updateSurveyProgress();
+    updateStartButtons();
   }
 
   /* ════════════ 이벤트 연결 ════════════ */
-  el.btnStartCct.addEventListener('click', startCct);
+  el.btnStartCct.addEventListener('click', function () {
+    if (!guideToMissing()) return;
+    startCct();
+  });
   el.btnSkipCct.addEventListener('click', function () {
+    if (!guideToMissing()) return;
     state.cct.skipped = true; state.cct.measured = false;
     goStep(2);
     announce('CCT를 건너뛰고 이미지 테스트로 이동했습니다.');
@@ -2824,6 +3026,7 @@
     resizeRaf = window.requestAnimationFrame(function () {
       resizeRaf = 0;
       if (state.step === 1 && state.cct.trial) {
+        fitPlate();
         var S = el.plate.clientWidth;
         if (S) {
           var pattern = makePattern(S, state.cct.trial.axis, state.cct.trial.dir, 1);
@@ -2859,6 +3062,18 @@
         activeId: item ? item.id : null,
         notice: state.notice,
         blankShown: el.blank.classList.contains('show'),
+        start: {
+          guide: el.startGuide ? el.startGuide.textContent : '',
+          guideClass: el.startGuide ? el.startGuide.className : '',
+          surveyStatus: el.surveyStatus ? el.surveyStatus.textContent : '',
+          surveyStatusClass: el.surveyStatus ? el.surveyStatus.className : '',
+          startAriaDisabled: el.btnStartCct.getAttribute('aria-disabled'),
+          skipAriaDisabled: el.btnSkipCct.getAttribute('aria-disabled'),
+          startDisabledProp: !!el.btnStartCct.disabled,
+          startClass: el.btnStartCct.className,
+          needFocus: needFocus,
+          missing: missingSurveyKeys()
+        },
         flashPending: !!flashTimer,
         advancePending: !!advTimer,
         ab: { round: rec.round, lo: rec.lo, hi: rec.hi, done: rec.done, skipped: rec.skipped, rounds: rec.rounds.slice(), offsetShown: (rec.lo + rec.hi) / 2 },
